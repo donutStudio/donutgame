@@ -95,6 +95,10 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
             ? module.playerManager().getPlayer(player.getUniqueId()) : null;
     }
 
+    public boolean isSneaking() {
+        return require(org.bukkit.event.player.PlayerToggleSneakEvent.class).isSneaking();
+    }
+
     public boolean isArrowDamage() {
         return event instanceof org.bukkit.event.entity.EntityDamageByEntityEvent damage && damage.getDamager() instanceof org.bukkit.entity.AbstractArrow;
     }

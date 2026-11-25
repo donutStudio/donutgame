@@ -42,6 +42,17 @@ public final class GameNpcController {
     private double verticalTolerance = 1;
     private Consumer<GameNpc> successAction;
     private Consumer<GameNpc> failAction;
+    private Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> passageAction;
+    private double turnSpeed = 180;
+
+    /** Maximum body turn in degrees per tick. Movement still follows the collision-checked route. */
+    public void setTurnSpeed(double degrees) {
+        if (!Double.isFinite(degrees) || degrees <= 0) throw new IllegalArgumentException("Turn speed must be positive.");
+        turnSpeed = degrees;
+    }
+
+    /** A module may own coordinated opening, closing and restoration of passages. */
+    public void onPassage(Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> action) { passageAction = action; }
     private final Map<org.bukkit.util.BlockVector, List<BoundingBox>> collisionShapes = new HashMap<>();
 
     GameNpcController(GameNpc npc) {
@@ -334,6 +345,8 @@ public final class GameNpcController {
             return;
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        double delta = ((yaw - position.getYaw() + 540) % 360) - 180;
+        yaw = position.getYaw() + (float) Math.clamp(delta, -turnSpeed, turnSpeed);
         npc.mannequin.setRotation(yaw, position.getPitch());
         npc.mannequin.setBodyYaw(yaw);
         double rise = floor - position.getY();
@@ -586,7 +599,7 @@ public final class GameNpcController {
     }
 
     private boolean passage(Block block) {
-        return settings.openDoors() && (block.getBlockData() instanceof org.bukkit.block.data.type.Gate
+        return settings.openDoors() && settings.allowsPassage(block.getType()) && (block.getBlockData() instanceof org.bukkit.block.data.type.Gate
             || block.getBlockData() instanceof org.bukkit.block.data.type.Door && block.getType() != org.bukkit.Material.IRON_DOOR);
     }
 
@@ -600,7 +613,12 @@ public final class GameNpcController {
         int z = (int) Math.floor(position.getZ() + dz);
         for (int y = position.getBlockY(); y <= position.getBlockY()+1; y++) {
             Block block = position.getWorld().getBlockAt(x, y, z);
-            if (!passage(block) || !(block.getBlockData() instanceof org.bukkit.block.data.Openable open) || open.isOpen()) continue;
+            if (!passage(block) || !(block.getBlockData() instanceof org.bukkit.block.data.Openable open)) continue;
+            if (passageAction != null) {
+                passageAction.accept(npc.world().blockAt(new GameLocation(npc.world(), x, y, z)));
+                continue;
+            }
+            if (open.isOpen()) continue;
             org.bukkit.Material type = block.getType();
             open.setOpen(true);
             block.setBlockData(open, true);

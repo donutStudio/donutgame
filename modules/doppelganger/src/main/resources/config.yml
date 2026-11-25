@@ -3,32 +3,35 @@ main_class: com.donutsforlife11.doppelganger.Doppelganger
 name: Doppelganger
 maps: [orange_hollows]
 sheriff_count: 1
+npc_per_player: 3 # How many npcs to spawn per player (so if this is 3, then for each player skin its 1 player + 3 npcs)
 sheriff_strikes: 3
-game_duration: 300
-sheriff_resistance: 255
-doppelganger_strength: 20
-sheriffs_exposed_at_start: false
-sheriffs_can_attack_each_other: false
-sheriffs_can_attack_doppelgangers: true
-doppelgangers_can_attack_each_other: false
-doppelgangers_can_attack_sheriffs: true
-# Sheriff hits reveal them, but never remove health while sheriff protection is active.
-disguise_on_kill: true
-teleport_on_kill: true
-death_markers: true
-visual_lightning_on_kill: true
-doppelganger_reveal_time_on_kill: 2
-# Omit kill_goal to require all NPCs. An explicit kill_goal can shorten the game.
+shared_strikes: false
+kill_cooldown: 15
+hidden_sheriffs: true # If false sheriffs will have glowing at the beginning of the game when onStart is called
+game_duration: 180
+expose_reveal: 7
+doppelgangers_know_each_other: true
+sheriffs_know_each_other: true
 npc:
-  # RODO: Total appearances per participant, including player disguises; 4 players * 3 = 12 townspeople.
-  npc_per_player: 3
-  target_blocks:
+  work_time: 5
+  follow_radius: 10
+  health: 20
+  idle_min_time: 5
+  idle_max_time: 15
+  work_chance: 0.5
+  follow_distance: 2.0
+  wander_chance: 0.3 # When determining the next target the chance it will be just random wandering instead of an actual job block
+  idle_chance: 0.2 # Same as above but its the chance for the npc to idle
+  change_destination_chance: 0.05
+  job_blocks:
     - minecraft:crafting_table
     - minecraft:furnace
+    - minecraft:smithing_table
     - minecraft:blast_furnace
     - minecraft:smoker
-    - minecraft:barrel
+    - minecraft:fletching_table
     - minecraft:lectern
-    - minecraft:composter
-  min_idle_time: 1
-  max_idle_time: 2
+    - minecraft:brewing_stand
+  passage_blocks:
+    - "#minecraft:doors"
+    - "#minecraft:fence_gates"

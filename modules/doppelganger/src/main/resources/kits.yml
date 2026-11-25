@@ -1,0 +1,8 @@
+sheriff:
+  hotbar:
+    0: bow[unbreakable={},enchantments={power:9,flame:2,infinity:1}]
+    8: arrow
+
+doppelganger:
+  hotbar:
+    0: wooden_sword

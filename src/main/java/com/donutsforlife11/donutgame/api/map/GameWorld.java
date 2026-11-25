@@ -160,10 +160,15 @@ public final class GameWorld extends PaperWorldMethods {
     }
 
     public GameEntity blockDisplay(GameLocation location, GameBlockType block, float scale) {
+        return blockDisplay(location, block.material().createBlockData(), scale);
+    }
+
+    /** Preserves orientation and other properties of the displayed block. */
+    public GameEntity blockDisplay(GameLocation location, BlockData block, float scale) {
         if (!Float.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("Display scale must be positive.");
         Location target = toBukkit(location);
         var display = target.getWorld().spawn(target, org.bukkit.entity.BlockDisplay.class);
-        display.setBlock(block.material().createBlockData());
+        display.setBlock(block.clone());
         var transformation = display.getTransformation();
         transformation.getScale().set(scale);
         display.setTransformation(transformation);

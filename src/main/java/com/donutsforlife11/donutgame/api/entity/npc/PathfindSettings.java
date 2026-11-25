@@ -22,6 +22,15 @@ public final class PathfindSettings {
     final Set<Material> walkable = EnumSet.noneOf(Material.class);
     private double radius = 32.0;
     private boolean openDoors;
+    private Set<Material> passageBlocks;
+
+    /** Limits automatic passage handling; null keeps the default doors and gates. */
+    public void setPassageBlocks(Collection<GameBlockType> blocks) {
+        passageBlocks = blocks == null ? null : blocks.stream().map(GameBlockType::material)
+            .collect(java.util.stream.Collectors.toSet());
+    }
+
+    boolean allowsPassage(Material material) { return passageBlocks == null || passageBlocks.contains(material); }
 
     public void setOpenDoors(boolean enabled) { openDoors = enabled; }
     public boolean openDoors() { return openDoors; }
