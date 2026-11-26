@@ -22,6 +22,8 @@ public final class GameMap {
     private final GameWorld world;
     private final GameLocation origin;
     private final MapRotation rotation;
+    private final Map<String, List<GameLocation>> boundPoints = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, List<GameRegion>> boundRegions = new java.util.concurrent.ConcurrentHashMap<>();
 
     public GameMap(
         String id,
@@ -146,9 +148,14 @@ public final class GameMap {
     }
 
     public List<GameLocation> getPoints(String pointName) {
-        return points.getOrDefault(pointName, List.of()).stream()
+        List<MapPoint> values = points.get(pointName);
+        if (values == null || values.isEmpty()) return List.of();
+        if (world != null) GameLocationHandle.requireCurrent(origin);
+        // Map definitions, locations and regions are immutable. Retain the same
+        // values for movement/goal checks, but always enforce generation above.
+        return boundPoints.computeIfAbsent(pointName, ignored -> values.stream()
             .map(point -> bind(new GameLocation(point.x(), point.y(), point.z())))
-            .toList();
+            .toList());
     }
 
     public GameLocation getPoint(String pointName) {
@@ -157,12 +164,15 @@ public final class GameMap {
     }
 
     public List<GameRegion> getRegions(String regionName) {
-        return regions.getOrDefault(regionName, List.of()).stream()
+        List<MapRegion> values = regions.get(regionName);
+        if (values == null || values.isEmpty()) return List.of();
+        if (world != null) GameLocationHandle.requireCurrent(origin);
+        return boundRegions.computeIfAbsent(regionName, ignored -> values.stream()
             .map(region -> new GameRegion(
                 bind(new GameLocation(region.min().x(), region.min().y(), region.min().z())),
                 bind(new GameLocation(region.max().x(), region.max().y(), region.max().z()))
             ))
-            .toList();
+            .toList());
     }
 
     public GameRegion getRegion(String regionName) {

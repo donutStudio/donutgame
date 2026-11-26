@@ -203,6 +203,6 @@ public final class GameNpc extends GameEntity {
         interactions.clear();
         attacks.clear();
         mannequin.remove();
-        JavaPlugin.getPlugin(Donutgame.class).npcService().npcs.remove(uuid());
+        JavaPlugin.getPlugin(Donutgame.class).npcService().unregister(this);
     }
 }

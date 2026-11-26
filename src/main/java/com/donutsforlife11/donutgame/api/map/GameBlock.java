@@ -70,6 +70,26 @@ public final class GameBlock extends PaperBlockMethods {
         editState(org.bukkit.block.Skull.class, skull -> skull.setPlayerProfile(profile));
     }
 
+    /** Scoped parts of a passage. Door halves are edited together; other openables have one part. */
+    public java.util.List<GameBlock> passageParts() {
+        var data = getBlockData();
+        if (!(data instanceof org.bukkit.block.data.Openable)) return java.util.List.of();
+        if (data instanceof org.bukkit.block.data.type.Door door) {
+            var at = getLocation();
+            int dy = door.getHalf() == org.bukkit.block.data.Bisected.Half.BOTTOM ? 1 : -1;
+            var other = world.blockAt(new GameLocation(world, at.x(), at.y()+dy, at.z()));
+            if (other.getType() == getType()) return java.util.List.of(this,other);
+        }
+        return java.util.List.of(this);
+    }
+
+    public void setOpen(boolean open) {
+        if (getBlockData() instanceof org.bukkit.block.data.Openable data && data.isOpen() != open) {
+            data.setOpen(open);
+            setBlockData(data);
+        }
+    }
+
     public void clearInventory() {
         editState(Container.class, container -> container.getSnapshotInventory().clear());
     }

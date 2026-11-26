@@ -24,6 +24,7 @@ public final class SlimeShot extends Microgame {
         player.addEffect(PotionEffectType.RESISTANCE,-1,255,true);
     }
     @Override public void start() {
+        game.world().gamerules().pvp(true);
         game.team(0).setFriendlyFire(true); game.team(1).setFriendlyFire(true);
         // RODO: Review text and string identifiers below before release.
         ball = game.world().summon(center(map.getPoint("objective_d")), GameEntities.SLIME);
@@ -51,6 +52,9 @@ public final class SlimeShot extends Microgame {
         every(20, () -> { if (!ball.isDead()) game.world().particle(Particle.HAPPY_VILLAGER,ball.getLocation(),3); });
     }
     @Override public void damage(GameEvent<EntityDamageEvent> event) {
+        // Resistance 255 absorbs damage; letting the hit through retains native
+        // knockback, including hits between teammates.
+        if (event.getEntity() instanceof GamePlayer && event.getAttacker() != null) return;
         if (ball == null || !event.getEntity().uuid().equals(ball.uuid())) event.setCancelled(true);
     }
     @Override public void move(GameEvent<PlayerMoveEvent> event) {

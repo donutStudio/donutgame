@@ -23,6 +23,13 @@ public final class PathfindSettings {
     private double radius = 32.0;
     private boolean openDoors;
     private Set<Material> passageBlocks;
+    private double passageCost = 1;
+
+    public void setPassageCost(double cost) {
+        if (!Double.isFinite(cost) || cost <= 0 || cost > 1) throw new IllegalArgumentException("Passage cost must be in (0, 1].");
+        passageCost = cost;
+    }
+    double passageCost() { return passageCost; }
 
     /** Limits automatic passage handling; null keeps the default doors and gates. */
     public void setPassageBlocks(Collection<GameBlockType> blocks) {

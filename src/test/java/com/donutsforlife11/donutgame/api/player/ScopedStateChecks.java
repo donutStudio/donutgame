@@ -9,6 +9,8 @@ import org.bukkit.inventory.EquipmentSlotGroup;
 
 import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.api.map.GameRegion;
+import com.donutsforlife11.donutgame.api.map.GameMap;
+import com.donutsforlife11.donutgame.api.map.MapRotation;
 import com.donutsforlife11.donutgame.internal.game.GameModule;
 
 public final class ScopedStateChecks {
@@ -21,6 +23,22 @@ public final class ScopedStateChecks {
         check(bound.inWorld(first.world()) == bound, "Binding to the same world preserves generation");
         rejects(() -> bound.inWorld(second.world()));
         rejects(() -> new GameRegion(bound, coordinate.inWorld(second.world())));
+        var map = new GameMap("test","Test",List.of(),
+            java.util.Map.of("spawn",List.of(new GameMap.MapPoint(1,2,3))),
+            java.util.Map.of("arena",List.of(new GameMap.MapRegion(new GameMap.MapPoint(-1,0,-1),new GameMap.MapPoint(4,5,6)))),
+            java.util.Map.of(),java.util.Map.of());
+        var placed = map.placed(first.world(),bound,MapRotation.DEG_0,null);
+        var cachedPoints = placed.getPoints("spawn");
+        var cachedRegions = placed.getRegions("arena");
+        check(cachedPoints == placed.getPoints("spawn") && cachedRegions == placed.getRegions("arena"),
+            "Repeated map queries reuse immutable geometry");
+        check(cachedPoints.getFirst().x() == 3 && cachedPoints.getFirst().world() == first.world(),
+            "Cached points preserve placement and world ownership");
+        check(cachedRegions.getFirst().min().x() == 1 && cachedRegions.getFirst().max().z() == 10,
+            "Cached regions preserve translated bounds");
+        var separate = map.placed(second.world(),new GameLocation(0,0,0),MapRotation.DEG_0,null);
+        check(separate.getPoint("spawn").world() == second.world() && separate.getPoint("spawn").x() == 1,
+            "Placed map instances never share another world's cached values");
 
         var add = modifier("add", 2, Operation.ADD_NUMBER);
         var scalar = modifier("scalar", 0.5, Operation.ADD_SCALAR);

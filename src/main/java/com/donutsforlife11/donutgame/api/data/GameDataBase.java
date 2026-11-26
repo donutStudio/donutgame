@@ -86,6 +86,20 @@ public abstract class GameDataBase {
         return GameItems.item(shorthand);
     }
 
+    /** Resolve a block id or #block tag into immutable module-facing block types. */
+    public final java.util.List<com.donutsforlife11.donutgame.api.object.GameBlockType> blockTypes(String id) {
+        if (id.startsWith("#")) {
+            var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK);
+            return registry.getTagValues(io.papermc.paper.registry.tag.TagKey.create(RegistryKey.BLOCK,
+                net.kyori.adventure.key.Key.key(id.substring(1)))).stream()
+                .map(block -> com.donutsforlife11.donutgame.api.object.GameBlockType.of(
+                    org.bukkit.Material.matchMaterial(block.key().asString()))).toList();
+        }
+        var material = org.bukkit.Material.matchMaterial(id);
+        if (material == null || !material.isBlock()) throw new IllegalArgumentException("Invalid block id: " + id);
+        return java.util.List.of(com.donutsforlife11.donutgame.api.object.GameBlockType.of(material));
+    }
+
     public final Advancement advancement(NamespacedKey key) {
         NamespacedKey owned = ownedKey(key);
         requireResource(dataFile("advancement", owned, ".json"), "advancement", owned);

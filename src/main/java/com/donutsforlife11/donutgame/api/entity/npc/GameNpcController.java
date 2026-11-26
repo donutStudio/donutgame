@@ -23,6 +23,14 @@ import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 public final class GameNpcController {
+    private static int searchTick = Integer.MIN_VALUE;
+    private static int searchesThisTick;
+
+    private static boolean canRepath() {
+        int now = org.bukkit.Bukkit.getCurrentTick();
+        if (searchTick != now) { searchTick = now; searchesThisTick = 0; }
+        return searchesThisTick < 2;
+    }
     private final GameNpc npc;
     private PathfindingMode pathfindingMode = PathfindingMode.DEFAULT;
     private final PathfindSettings settings = new PathfindSettings();
@@ -44,6 +52,8 @@ public final class GameNpcController {
     private Consumer<GameNpc> failAction;
     private Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> passageAction;
     private double turnSpeed = 180;
+    private double headOffset;
+    private double headTarget;
 
     /** Maximum body turn in degrees per tick. Movement still follows the collision-checked route. */
     public void setTurnSpeed(double degrees) {
@@ -53,7 +63,31 @@ public final class GameNpcController {
 
     /** A module may own coordinated opening, closing and restoration of passages. */
     public void onPassage(Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> action) { passageAction = action; }
-    private final Map<org.bukkit.util.BlockVector, List<BoundingBox>> collisionShapes = new HashMap<>();
+    private record BlockCell(int x, int y, int z) { }
+    private record CollisionBlock(org.bukkit.Material material, List<BoundingBox> shapes) { }
+    // Scoped to a search or steering tick: edits and passage changes are never stale.
+    private Map<BlockCell, CollisionBlock> collisionShapes = new HashMap<>();
+
+    private void clearCollisionShapes() {
+        // HashMap.clear retains its largest bucket array. A long search must not
+        // make every subsequent tiny steering tick clear thousands of buckets.
+        if (collisionShapes.size() > 256) collisionShapes = new HashMap<>();
+        else collisionShapes.clear();
+    }
+
+    private CollisionBlock collisionBlock(World world, int x, int y, int z) {
+        BlockCell key = new BlockCell(x, y, z);
+        CollisionBlock cached = collisionShapes.get(key);
+        if (cached != null) return cached;
+        Block block = world.getBlockAt(x, y, z);
+        org.bukkit.Material material = block.getType();
+        List<BoundingBox> boxes = material.isAir() ? List.of() : shapes(block);
+        // Store world-space boxes once, instead of cloning them on every edge probe.
+        boxes = boxes.stream().map(box -> box.clone().shift(x, y, z)).toList();
+        cached = new CollisionBlock(material, boxes);
+        collisionShapes.put(key, cached);
+        return cached;
+    }
 
     GameNpcController(GameNpc npc) {
         this.npc = npc;
@@ -68,6 +102,12 @@ public final class GameNpcController {
 
     public void moveAlong(List<GameLocation> locations) {
         navigate(List.copyOf(locations), null, false);
+    }
+
+    /** Follow a prevalidated route, replanning if temporary collision geometry blocks it. */
+    public void pathfindAlong(List<GameLocation> locations) {
+        navigate(List.copyOf(locations), null, false);
+        pathfinding = true;
     }
 
     public void follow(Supplier<GameLocation> location) {
@@ -132,7 +172,7 @@ public final class GameNpcController {
     }
 
     void cancelNavigationInternal() {
-        collisionShapes.clear();
+        clearCollisionShapes();
         following = null;
         target = null;
         route = List.of();
@@ -247,7 +287,7 @@ public final class GameNpcController {
     }
 
     void tick() {
-        collisionShapes.clear();
+        clearCollisionShapes();
         if (paused || (!navigating && following == null)) {
             return;
         }
@@ -280,7 +320,10 @@ public final class GameNpcController {
             }
             boolean changed = target == null || new Vector(target.x(), target.y(), target.z())
                 .distanceSquared(new Vector(supplied.x(), supplied.y(), supplied.z())) > 0.25;
-            if (!navigating || (changed && (!pathfinding || --repathTicks <= 0))) {
+            boolean needsRoute = !navigating || (changed && (!pathfinding || --repathTicks <= 0));
+            // Keep steering a valid route while waiting for the shared search
+            // budget. A busy tick is not a navigation failure or an arrival.
+            if (needsRoute && (!pathfinding || canRepath())) {
                 target = supplied.inWorld(npc.world());
                 if (!navigating) {
                     elapsed = 0;
@@ -334,7 +377,7 @@ public final class GameNpcController {
         if (!Double.isFinite(floor) || !canTraverse(position.getX(), position.getY(), position.getZ(),
             position.getX() + ux * probe, floor, position.getZ() + uz * probe)) {
             npc.mannequin.setVelocity(npc.mannequin.getVelocity().setX(0).setZ(0));
-            if (pathfinding && --repathTicks <= 0) {
+            if (pathfinding && --repathTicks <= 0 && canRepath()) {
                 repathTicks = 10;
                 route = findPath(target);
                 waypoint = 0;
@@ -345,9 +388,14 @@ public final class GameNpcController {
             return;
         }
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        double delta = ((yaw - position.getYaw() + 540) % 360) - 180;
-        yaw = position.getYaw() + (float) Math.clamp(delta, -turnSpeed, turnSpeed);
-        npc.mannequin.setRotation(yaw, position.getPitch());
+        double delta = ((yaw - npc.mannequin.getBodyYaw() + 540) % 360) - 180;
+        yaw = npc.mannequin.getBodyYaw() + (float) Math.clamp(delta, -turnSpeed, turnSpeed);
+        if (turnSpeed < 180) {
+            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.008)
+                headTarget = java.util.concurrent.ThreadLocalRandom.current().nextDouble(-18,18);
+            headOffset += Math.clamp(headTarget-headOffset,-1.5,1.5);
+        }
+        npc.mannequin.setRotation(yaw+(float)headOffset, position.getPitch());
         npc.mannequin.setBodyYaw(yaw);
         double rise = floor - position.getY();
         double step = Math.min(verticalTolerance, npc.attributeValue(Attribute.STEP_HEIGHT));
@@ -381,18 +429,27 @@ public final class GameNpcController {
             || !Double.isFinite(location.y()) || !Double.isFinite(location.z())) {
             throw new IllegalArgumentException("Path destination must be finite and in the NPC's world.");
         }
+        canRepath(); // Reset per-tick accounting; explicit synchronous API calls still complete.
+        searchesThisTick++;
         Location start = npc.mannequin.getLocation();
-        collisionShapes.clear();
+        clearCollisionShapes();
         double destinationHeight = standingHeight(location.x(), location.y(), location.z());
         if (!Double.isFinite(destinationHeight) || Math.abs(destinationHeight - location.y()) > arrivalDistance) {
-            collisionShapes.clear();
+            clearCollisionShapes();
             return List.of();
         }
         Vector destination = new Vector(location.x(), location.y(), location.z());
         double radiusSquared = settings.radius() * settings.radius();
         if (start.toVector().distanceSquared(destination) > radiusSquared) {
-            collisionShapes.clear();
+            clearCollisionShapes();
             return List.of();
+        }
+        GameLocation origin = new GameLocation(npc.world(), start.getX(), start.getY(), start.getZ());
+        // Discounted passage routes still need A*: a clear straight line must
+        // not bypass the module's preference for using doors and gates.
+        if (settings.passageCost() == 1 && traversableSegment(origin, location)) {
+            clearCollisionShapes();
+            return List.of(location.inWorld(npc.world()));
         }
         // Each cell's collision surface is evaluated once per search, including failed cells.
         record Cell(int x, long y, int z) { }
@@ -422,7 +479,7 @@ public final class GameNpcController {
                 }
                 Collections.reverse(path);
                 if (pathfindingMode == PathfindingMode.ROUNDED) path = roundPath(path);
-                collisionShapes.clear();
+                clearCollisionShapes();
                 return List.copyOf(path);
             }
             for (int direction = 0; direction < 4; direction++) {
@@ -436,26 +493,41 @@ public final class GameNpcController {
                 Cell probe = new Cell(x, Math.round(at.y() * 16), z);
                 double y = heights.computeIfAbsent(probe, ignored -> standingHeight(px, at.y(), pz));
                 if (!Double.isFinite(y) || (px - start.getX()) * (px - start.getX())
-                    + (y - start.getY()) * (y - start.getY()) + (pz - start.getZ()) * (pz - start.getZ()) > radiusSquared
-                    || !canTraverse(at.x(), at.y(), at.z(), px, y, pz)) {
+                    + (y - start.getY()) * (y - start.getY()) + (pz - start.getZ()) * (pz - start.getZ()) > radiusSquared) {
                     continue;
                 }
                 Cell cell = new Cell(x, Math.round(y * 16), z);
-                double cost = current.cost() + Math.hypot(Math.hypot(px - at.x(), pz - at.z()), y - at.y());
+                Block foot = start.getWorld().getBlockAt(x,(int)Math.floor(y),z);
+                double weight = passage(foot) ? settings.passageCost() : 1;
+                double cost = current.cost() + weight * Math.hypot(Math.hypot(px - at.x(), pz - at.z()), y - at.y());
                 if (cost >= costs.getOrDefault(cell, Double.POSITIVE_INFINITY)) {
                     continue;
                 }
+                if (!canTraverse(at.x(), at.y(), at.z(), px, y, pz)) continue;
                 costs.put(cell, cost);
                 double heuristic = Math.sqrt((px - location.x()) * (px - location.x())
                     + (y - location.y()) * (y - location.y()) + (pz - location.z()) * (pz - location.z()));
-                open.add(new Node(new GameLocation(npc.world(), px, y, pz), cell, current, cost, cost + heuristic));
+                open.add(new Node(new GameLocation(npc.world(), px, y, pz), cell, current, cost, cost + heuristic*settings.passageCost()));
             }
         }
-        collisionShapes.clear();
+        clearCollisionShapes();
         return List.of();
     }
 
     private List<GameLocation> roundPath(List<GameLocation> path) {
+        // Remove redundant waypoints only after sampling floor support and the complete hitbox.
+        var simplified = new ArrayList<GameLocation>();
+        GameLocation anchor = npc.getLocation();
+        for (int index = 0; index < path.size();) {
+            int farthest = index;
+            for (int candidate = Math.min(path.size()-1,index+12); candidate > index; candidate--) {
+                if (traversableSegment(anchor,path.get(candidate))) { farthest = candidate; break; }
+            }
+            anchor = path.get(farthest);
+            simplified.add(anchor);
+            index = farthest+1;
+        }
+        path = simplified;
         List<GameLocation> corners = new ArrayList<>();
         corners.add(npc.getLocation());
         // RODO: Merge straight runs so turns can sweep over several blocks rather than every A* cell.
@@ -514,6 +586,20 @@ public final class GameNpcController {
             a.y() + (b.y() - a.y()) * t, a.z() + (b.z() - a.z()) * t);
     }
 
+    private boolean traversableSegment(GameLocation from, GameLocation to) {
+        if (Math.abs(from.y()-to.y()) > 0.001) return false;
+        int samples = Math.max(1,(int)Math.ceil(Math.hypot(to.x()-from.x(),to.z()-from.z())/0.2));
+        GameLocation previous = from;
+        for (int i = 1; i <= samples; i++) {
+            GameLocation point = interpolate(from,to,i/(double)samples);
+            double floor = standingHeight(point.x(),point.y(),point.z());
+            if (!Double.isFinite(floor) || Math.abs(floor-point.y()) > 0.1
+                || !canTraverse(previous.x(),previous.y(),previous.z(),point.x(),point.y(),point.z())) return false;
+            previous = point;
+        }
+        return true;
+    }
+
     /** Find a safe collision surface under the NPC's footprint, including partial blocks. */
     private double standingHeight(double x, double fromY, double z) {
         World world = npc.mannequin.getWorld();
@@ -529,22 +615,21 @@ public final class GameNpcController {
                 }
                 for (int by = Math.max(world.getMinHeight(), (int) Math.floor(minimum) - 1);
                      by <= Math.min(world.getMaxHeight() - 1, (int) Math.floor(maximum)); by++) {
-                    Block block = world.getBlockAt(bx, by, bz);
-                    var shapes = collisionShapes.computeIfAbsent(new org.bukkit.util.BlockVector(bx, by, bz),
-                        ignored -> shapes(block));
+                    CollisionBlock block = collisionBlock(world, bx, by, bz);
+                    var shapes = block.shapes();
                     for (BoundingBox shape : shapes) {
-                        double top = by + shape.getMaxY();
+                        double top = shape.getMaxY();
                         if (top < minimum || top > maximum + 1.0E-5 || top < highest - 1.0E-5
-                            || bx + shape.getMaxX() <= x - halfWidth || bx + shape.getMinX() >= x + halfWidth
-                            || bz + shape.getMaxZ() <= z - halfWidth || bz + shape.getMinZ() >= z + halfWidth) {
+                            || shape.getMaxX() <= x - halfWidth || shape.getMinX() >= x + halfWidth
+                            || shape.getMaxZ() <= z - halfWidth || shape.getMinZ() >= z + halfWidth) {
                             continue;
                         }
                         // Unsafe supports must win over a safe floor underneath them.
                         if (top > highest + 1.0E-5) {
                             highest = top;
-                            safe = settings.walkable.contains(block.getType());
+                            safe = settings.walkable.contains(block.material());
                         } else {
-                            safe &= settings.walkable.contains(block.getType());
+                            safe &= settings.walkable.contains(block.material());
                         }
                     }
                 }
@@ -578,17 +663,14 @@ public final class GameNpcController {
                 }
                 for (int by = Math.max(world.getMinHeight(), (int) Math.floor(Math.min(y, ty)) - 1);
                      by <= Math.min(world.getMaxHeight() - 1, (int) Math.floor(swept.getMaxY())); by++) {
-                    Block block = world.getBlockAt(bx, by, bz);
-                    var shapes = collisionShapes.computeIfAbsent(new org.bukkit.util.BlockVector(bx, by, bz),
-                        ignored -> shapes(block));
-                    BoundingBox blockBox = new BoundingBox(bx, by, bz, bx + 1, by + 1, bz + 1);
-                    if ((blockBox.overlaps(swept) || blockBox.overlaps(landing) || blockBox.overlaps(lift))
-                        && !settings.crossable.contains(block.getType())) {
-                        return false;
+                    CollisionBlock block = collisionBlock(world, bx, by, bz);
+                    var shapes = block.shapes();
+                    if (!settings.crossable.contains(block.material())) {
+                        BoundingBox blockBox = new BoundingBox(bx, by, bz, bx + 1, by + 1, bz + 1);
+                        if (blockBox.overlaps(swept) || blockBox.overlaps(landing) || blockBox.overlaps(lift)) return false;
                     }
                     for (BoundingBox shape : shapes) {
-                        BoundingBox box = shape.clone().shift(bx, by, bz);
-                        if (box.overlaps(swept) || box.overlaps(landing) || box.overlaps(lift)) {
+                        if (shape.overlaps(swept) || shape.overlaps(landing) || shape.overlaps(lift)) {
                             return false;
                         }
                     }
@@ -599,21 +681,28 @@ public final class GameNpcController {
     }
 
     private boolean passage(Block block) {
-        return settings.openDoors() && settings.allowsPassage(block.getType()) && (block.getBlockData() instanceof org.bukkit.block.data.type.Gate
-            || block.getBlockData() instanceof org.bukkit.block.data.type.Door && block.getType() != org.bukkit.Material.IRON_DOOR);
+        return settings.openDoors() && settings.allowsPassage(block.getType())
+            && block.getBlockData() instanceof org.bukkit.block.data.Openable;
     }
 
     private List<BoundingBox> shapes(Block block) {
-        // RODO: A* treats usable doors as open; steering opens only the nearby door on the chosen route.
-        return passage(block) ? List.of() : List.copyOf(block.getCollisionShape().getBoundingBoxes());
+        // Evaluate the actual open geometry, including trapdoors' support and orientation.
+        // Planning never mutates blocks; steering opens only passages on the selected route.
+        if (passage(block) && block.getBlockData() instanceof org.bukkit.block.data.Openable open) {
+            open.setOpen(true);
+            return List.copyOf(open.getCollisionShape(block.getLocation()).getBoundingBoxes());
+        }
+        return List.copyOf(block.getCollisionShape().getBoundingBoxes());
     }
 
     private void openPassages(Location position, double dx, double dz) {
         int x = (int) Math.floor(position.getX() + dx);
         int z = (int) Math.floor(position.getZ() + dz);
+        boolean changed = false;
         for (int y = position.getBlockY(); y <= position.getBlockY()+1; y++) {
             Block block = position.getWorld().getBlockAt(x, y, z);
             if (!passage(block) || !(block.getBlockData() instanceof org.bukkit.block.data.Openable open)) continue;
+            changed = true;
             if (passageAction != null) {
                 passageAction.accept(npc.world().blockAt(new GameLocation(npc.world(), x, y, z)));
                 continue;
@@ -628,6 +717,6 @@ public final class GameNpcController {
                 block.setBlockData(current, true);
             }).start();
         }
-        collisionShapes.clear();
+        if (changed) clearCollisionShapes();
     }
 }

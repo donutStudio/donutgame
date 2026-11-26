@@ -13,6 +13,11 @@ expose_reveal: 7
 doppelgangers_know_each_other: true
 sheriffs_know_each_other: true
 npc:
+  navigation_radius: 96
+  scan_radius: 24 # Fallback around spawns; npc map regions or border take precedence
+  scan_block_limit: 2000000
+  scan_blocks_per_tick: 4096 # Job discovery also yields after 2ms of work
+  decisions_per_update: 2 # Destination choices per five ticks; route attempts are queued
   work_time: 5
   follow_radius: 10
   health: 20

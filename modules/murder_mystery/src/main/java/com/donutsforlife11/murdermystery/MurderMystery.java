@@ -232,6 +232,7 @@ public final class MurderMystery extends GameModule {
         world().gamerules().pvp(false);
         for (GamePlayer player : living()) {
             removeMonsterItems(player);
+            if (isMonster(player)) player.clearActivePotionEffects();
             // RODO: Review text and string identifiers below before release.
             player.teleport(world().getPoint("meeting_location"));
             player.removePotionEffect(PotionEffectType.INVISIBILITY);

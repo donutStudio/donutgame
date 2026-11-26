@@ -14,7 +14,12 @@ public final class EntityMechanicsChecks {
         LivingEntity other = (LivingEntity) Proxy.newProxyInstance(EntityMechanicsChecks.class.getClassLoader(), new Class<?>[]{LivingEntity.class},
             (proxy, method, values) -> method.getName().equals("getUniqueId") ? otherId : null);
         World world = (World) Proxy.newProxyInstance(EntityMechanicsChecks.class.getClassLoader(), new Class<?>[]{World.class},
-            (proxy, method, values) -> method.getName().equals("getLivingEntities") ? List.of(other) : null);
+            (proxy, method, values) -> switch (method.getName()) {
+                case "getLivingEntities" -> List.of(other);
+                case "hashCode" -> System.identityHashCode(proxy);
+                case "equals" -> proxy == values[0];
+                default -> null;
+            });
         boolean[] nativeCollidable = {false};
         LivingEntity npc = (LivingEntity) Proxy.newProxyInstance(EntityMechanicsChecks.class.getClassLoader(), new Class<?>[]{LivingEntity.class}, (proxy, method, values) -> {
             return switch (method.getName()) {
@@ -35,6 +40,7 @@ public final class EntityMechanicsChecks {
         if (goal.overlaps(new BoundingBox(7, 1, 1, 8, 2, 2))) throw new AssertionError("Touching the edge is not intersection");
         if (goal.overlaps(new BoundingBox(7.1, 1, 1, 8.1, 2, 2))) throw new AssertionError("No extra goal radius");
         if (goal.overlaps(new BoundingBox(1, 7.1, 1, 2, 8.1, 2))) throw new AssertionError("Height is bounded too");
+        com.donutsforlife11.donutgame.internal.game.EntityCollisionChecks.run();
         System.out.println("Passed non-pushing/pickable collision and exact goal hitbox checks.");
     }
 }

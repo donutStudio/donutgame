@@ -124,6 +124,10 @@ public class GameEventRegistrar {
                 && (interact.getClickedBlock() == null || ownsBlock(interact.getClickedBlock()));
             case org.bukkit.event.player.PlayerJoinEvent join -> ownsPlayer(join.getPlayer());
             case org.bukkit.event.player.PlayerQuitEvent quit -> ownsPlayer(quit.getPlayer());
+            case org.bukkit.event.player.PlayerToggleSneakEvent sneak -> ownsPlayer(sneak.getPlayer());
+            case org.bukkit.event.block.BlockIgniteEvent ignite -> ownsBlock(ignite.getBlock())
+                && (ignite.getIgnitingEntity() == null || ownsEntity(ignite.getIgnitingEntity()))
+                && (ignite.getIgnitingBlock() == null || ownsBlock(ignite.getIgnitingBlock()));
             case org.bukkit.event.block.BlockPlaceEvent place -> ownsPlayer(place.getPlayer())
                 && ownsBlock(place.getBlockPlaced()) && ownsBlock(place.getBlockAgainst())
                 && (!(place instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi)

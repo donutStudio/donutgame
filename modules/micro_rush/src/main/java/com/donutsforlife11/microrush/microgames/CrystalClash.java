@@ -95,6 +95,6 @@ public final class CrystalClash extends Microgame {
     }
     @Override public void placeBlock(GameEvent<BlockPlaceEvent> event) {
         // RODO: Review text and string identifiers below before release.
-        event.setCancelled(!map.getRegion("arena").contains(event.getBlockPlaced().getLocation()) || otherSide(event.getPlayer(),event.getBlockPlaced().getLocation()));
+        event.setCancelled(!map.getRegion("arena").contains(event.getBlockPlaced().getLocation()) || (!fighting && otherSide(event.getPlayer(),event.getBlockPlaced().getLocation())));
     }
 }
