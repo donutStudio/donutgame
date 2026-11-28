@@ -75,7 +75,7 @@ final class PlayerSnapshot {
         exp = player.getExp();
         totalExperience = player.getTotalExperience();
         gameMode = player.getGameMode() == GameMode.SPECTATOR ? GameMode.SURVIVAL : player.getGameMode();
-        invulnerable = player.isInvulnerable();
+        // Protection belongs to the game session, never to serialized player NBT.
         invisible = player.isInvisible();
         canPickupItems = player.getCanPickupItems();
         allowFlight = player.getAllowFlight();
@@ -97,7 +97,7 @@ final class PlayerSnapshot {
 
         player.setGameMode(gameMode);
         com.donutsforlife11.donutgame.internal.game.EntityCollisions.clear(player);
-        player.setInvulnerable(invulnerable);
+        player.setInvulnerable(false);
         player.setInvisible(invisible);
         player.setCanPickupItems(canPickupItems);
         boolean effectiveAllowFlight = allowsFlight();

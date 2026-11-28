@@ -56,6 +56,11 @@ public abstract class GameModule {
     private int index;
     private YamlConfiguration config;
     private volatile boolean started;
+    private Supplier<CompletableFuture<Void>> loadPreparation = () -> CompletableFuture.completedFuture(null);
+    private int initialPlayerCount;
+
+    /** Number selected for the initial load, available before player teleport/registration. */
+    public final int initialPlayerCount() { return initialPlayerCount; }
     private volatile ModuleLifecycleState lifecycleState = ModuleLifecycleState.NEW;
     private final long handleGeneration = System.nanoTime();
     private CompletableFuture<Void> shutdownFuture;
@@ -107,6 +112,17 @@ public abstract class GameModule {
     public void onLoad() {
     }
 
+    /** Register bounded asynchronous world preparation during beforeLoad().
+     * Invoked after the world is available, before initial player teleport/registration and onLoad/countdown,
+     * and again after a map reset before onReload. Completion must return to the server thread.
+     */
+    protected final void prepareBeforeLoad(Supplier<CompletableFuture<Void>> preparation) {
+        loadPreparation = java.util.Objects.requireNonNull(preparation, "preparation");
+    }
+
+    public void beforeReload() {
+    }
+
     public void onStart() {
     }
 
@@ -116,13 +132,15 @@ public abstract class GameModule {
     public void onUnload() {
     }
 
-    final CompletableFuture<GameModule> startLoadSequence(Supplier<CompletableFuture<?>> beforeCountdown) {
+    final CompletableFuture<GameModule> startLoadSequence(int initialPlayerCount, Supplier<CompletableFuture<?>> beforeCountdown) {
         try {
             requireState(ModuleLifecycleState.NEW);
             setLifecycleState(ModuleLifecycleState.LOADING);
             started = false;
+            this.initialPlayerCount = initialPlayerCount;
             beforeLoad();
             return mapManager.whenReady()
+                .thenCompose(ignored -> loadPreparation.get())
                 .thenCompose(ignored -> {
                     GameScope.requireActive(this);
                     return beforeCountdown.get();
@@ -195,9 +213,11 @@ public abstract class GameModule {
     protected final CompletableFuture<GameModule> reload() {
         try {
             requireOneOf(ModuleLifecycleState.COUNTDOWN, ModuleLifecycleState.STARTED);
+            beforeReload();
             setLifecycleState(ModuleLifecycleState.RELOADING);
             started = false;
             return mapManager.resetMap()
+                .thenCompose(ignored -> loadPreparation.get())
                 .thenApply(ignored -> {
                     return enterCountdown(this::onReload, "reload");
                 })

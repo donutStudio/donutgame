@@ -112,6 +112,15 @@ public class GameEventRegistrar {
             case GamePlayerLeaveEvent leave -> leave.module() == module
                 && module.playerManager().getPlayer(leave.gamePlayer().uuid()) == leave.gamePlayer();
             case GamePlayerLateJoinEvent lateJoin -> lateJoin.module() == module && ownsPlayer(lateJoin.getPlayer());
+            case org.bukkit.event.inventory.InventoryClickEvent click -> click.getWhoClicked() instanceof Player player && ownsPlayer(player);
+            case org.bukkit.event.inventory.InventoryDragEvent drag -> drag.getWhoClicked() instanceof Player player && ownsPlayer(player);
+            case org.bukkit.event.inventory.InventoryOpenEvent open -> open.getPlayer() instanceof Player player && ownsPlayer(player);
+            case org.bukkit.event.player.PlayerDropItemEvent drop -> ownsPlayer(drop.getPlayer());
+            case org.bukkit.event.player.PlayerItemConsumeEvent consume -> ownsPlayer(consume.getPlayer());
+            case org.bukkit.event.player.PlayerItemDamageEvent damage -> ownsPlayer(damage.getPlayer());
+            case org.bukkit.event.entity.FoodLevelChangeEvent food -> ownsEntity(food.getEntity());
+            case org.bukkit.event.entity.EntityCombustEvent combust -> ownsEntity(combust.getEntity());
+            case org.bukkit.event.player.PlayerPortalEvent portal -> ownsPlayer(portal.getPlayer()) && ownsLocation(portal.getFrom());
             case org.bukkit.event.player.PlayerMoveEvent move -> ownsPlayer(move.getPlayer())
                 && owns(module, move.getFrom().getWorld()) && ownsLocation(move.getTo());
             case org.bukkit.event.player.PlayerRespawnEvent respawn -> ownsPlayer(respawn.getPlayer())
@@ -125,6 +134,17 @@ public class GameEventRegistrar {
             case org.bukkit.event.player.PlayerJoinEvent join -> ownsPlayer(join.getPlayer());
             case org.bukkit.event.player.PlayerQuitEvent quit -> ownsPlayer(quit.getPlayer());
             case org.bukkit.event.player.PlayerToggleSneakEvent sneak -> ownsPlayer(sneak.getPlayer());
+            case org.bukkit.event.player.PlayerBedEnterEvent bed -> ownsPlayer(bed.getPlayer()) && ownsBlock(bed.getBed());
+            case org.bukkit.event.player.PlayerBucketEvent bucket -> ownsPlayer(bucket.getPlayer()) && ownsBlock(bucket.getBlock());
+            case org.bukkit.event.world.StructureGrowEvent grow -> ownsLocation(grow.getLocation())
+                && grow.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
+            case org.bukkit.event.block.BlockFertilizeEvent fertilize -> ownsBlock(fertilize.getBlock())
+                && fertilize.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
+            case org.bukkit.event.block.BlockFromToEvent flow -> ownsBlock(flow.getBlock()) && ownsBlock(flow.getToBlock());
+            case org.bukkit.event.block.BlockPistonExtendEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
+            case org.bukkit.event.block.BlockPistonRetractEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
+            case org.bukkit.event.entity.EntityChangeBlockEvent change -> ownsEntity(change.getEntity()) && ownsBlock(change.getBlock());
+            case org.bukkit.event.entity.CreatureSpawnEvent spawn -> ownsEntity(spawn.getEntity());
             case org.bukkit.event.block.BlockIgniteEvent ignite -> ownsBlock(ignite.getBlock())
                 && (ignite.getIgnitingEntity() == null || ownsEntity(ignite.getIgnitingEntity()))
                 && (ignite.getIgnitingBlock() == null || ownsBlock(ignite.getIgnitingBlock()));
@@ -153,6 +173,7 @@ public class GameEventRegistrar {
                 && (hit.getHitEntity() == null || ownsEntity(hit.getHitEntity()))
                 && (hit.getHitBlock() == null || ownsBlock(hit.getHitBlock()));
             case org.bukkit.event.entity.ProjectileLaunchEvent launch -> ownsEntity(launch.getEntity());
+            case org.bukkit.event.block.BlockEvent block -> ownsBlock(block.getBlock());
             default -> false;
         };
     }

@@ -1,0 +1,80 @@
+id: zombie_survival
+main_class: com.donutsforlife11.zombiesurvival.ZombieSurvival
+name: Zombie Survival
+maps: [iv]
+
+# One overall difficulty dial: 0 = forgiving, 0.5 = standard, 1 = brutal.
+# Changes pressure, progression, equipment, digging and phantom exposure.
+difficulty: 0.5
+friendly_fire: false
+team_glow: true
+revivable_new_joins: true # Mid-game arrivals spectate until a teammate revives them at spawn.
+day_duration: 120 # seconds
+night_duration: 120 # seconds
+max_days: 0 # 0 = endless; otherwise complete this many full nights to win
+postgame_duration: 10 # seconds
+reconnect_grace_period: 60 # seconds, per participant; quitting does not reset it
+random_tick_speed: 32
+night_visibility: blindness # none, darkness, blindness, adaptive
+
+spawning:
+  interval_ticks: 20
+  base_budget_per_second: 0.20
+  daily_growth: 0.14
+  player_scaling: 0.75
+  max_hostile_mobs: 80 # hard server performance ceiling, including phantoms
+  max_spawns_per_interval: 4
+  attempts_per_spawn: 12
+  min_distance: 12
+  max_distance: 40
+  underground_weight: 0.10
+  despawn_distance: 72
+
+mobs:
+  update_interval_ticks: 5
+  updates_per_batch: 4 # staggered; never run a path search for every mob at once
+  target_update_ticks: 20
+  follow_range: 48
+  obstruction_delay_ticks: 40
+  creeper_obstruction_ticks: 80 # blocked near a player -> commit to normal fuse
+  equipment_drop_chance: 0.04 # per equipped slot; player kill only
+  bonus_iron_chance: 0.07 # player-attributed zombie kills; one ingot
+
+block_breaking:
+  enabled: true
+  update_interval_ticks: 10
+  max_active_blocks: 20
+  hardness_multiplier: 5.5 # seconds per point of vanilla block hardness
+  min_duration: 2 # seconds before equipment/group bonuses
+  max_duration: 60 # seconds before equipment/group bonuses
+  min_effective_duration: 1.5 # seconds, even with a crowd and tools
+  group_breaking_exponent: 0.65
+  reset_delay: 8 # seconds without an attacker, then decay
+  blacklist: [bedrock, barrier, end_portal, end_portal_frame, nether_portal, command_block, repeating_command_block, chain_command_block, structure_block, jigsaw, reinforced_deepslate]
+  overrides:
+    cobblestone: 14
+    obsidian: 55
+
+phantoms:
+  enabled: true
+  min_day: 1
+  height_above_spawn: 4 # absolute map phantom_height overrides this
+  exposure_duration: 6 # seconds continuously exposed at night
+  max_per_player: 2
+  spawn_cooldown: 10 # seconds
+
+revive:
+  enabled: true
+  initial_cost: 4 # rotten flesh; close the deposit GUI to attempt revival
+  cost_increment: 2
+  radius: 2.5
+  health: 6
+  hunger: 6
+  protection: 2 # seconds
+
+generation:
+  seed: random # signed long for reproducible resource placement
+  scale_resources_with_players: true
+  max_jobs_per_tick: 8
+  time_budget_ms: 2
+  max_jobs: 30000

@@ -70,7 +70,7 @@ public class ModuleService {
             );
             teamManager.initialize();
             plugin.getLogger().info("Loading module " + descriptor.id() + " as active game " + index + ".");
-            return module.startLoadSequence(() -> PlayerManagerHandle.joinInitial(playerManager, initialPlayers))
+            return module.startLoadSequence(initialPlayers.size(), () -> PlayerManagerHandle.joinInitial(playerManager, initialPlayers))
                 .thenApply(ignored -> {
                     plugin.getLogger().info("Loaded module " + descriptor.id() + " as active game " + index + ".");
                     return module;

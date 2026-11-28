@@ -15,7 +15,7 @@ final class SpectatorProjection {
         GameMode playingMode = playingMode(playingState);
 
         player.setGameMode(playingMode);
-        player.setInvulnerable(playingState.invulnerable);
+        player.setInvulnerable(false);
         player.setInvisible(playingState.invisible);
         player.setCanPickupItems(playingState.canPickupItems);
 
@@ -34,7 +34,9 @@ final class SpectatorProjection {
 
         boolean effectiveAllowFlight = playingState.allowsFlight();
 
-        return player.getGameMode() == playingMode(playingState)
+        return !player.isInvulnerable()
+            && player.isInvisible() == playingState.invisible
+            && player.getGameMode() == playingMode(playingState)
             && player.getCanPickupItems() == playingState.canPickupItems
             && player.getAllowFlight() == effectiveAllowFlight
             && player.isFlying() == (effectiveAllowFlight && playingState.flying);
@@ -48,6 +50,8 @@ final class SpectatorProjection {
         boolean expectedAllowFlight = playingState.allowsFlight();
         boolean expectedFlying = expectedAllowFlight && playingState.flying;
 
+        addDifference(differences, "invulnerable", player.isInvulnerable(), false);
+        addDifference(differences, "invisible", player.isInvisible(), playingState.invisible);
         addDifference(differences, "gameMode", player.getGameMode(), playingMode(playingState));
         addDifference(differences, "canPickupItems", player.getCanPickupItems(), playingState.canPickupItems);
         addDifference(differences, "allowFlight", player.getAllowFlight(), expectedAllowFlight);
@@ -75,7 +79,7 @@ final class SpectatorProjection {
         boolean expectedInvisibilityEffect = playingState.effects.stream()
             .anyMatch(effect -> effect.getType().equals(PotionEffectType.INVISIBILITY));
         return "gameMode=" + playingMode(playingState)
-            + ", invulnerable=" + playingState.invulnerable
+            + ", invulnerable=false, sessionProtection=" + playingState.invulnerable
             + ", invisible=" + playingState.invisible
             + ", canPickupItems=" + playingState.canPickupItems
             + ", allowFlight=" + expectedAllowFlight

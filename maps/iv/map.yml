@@ -1,0 +1,88 @@
+id: iv
+name: IV
+tags: [zombie_survival]
+
+points:
+  spawn:
+    - {x: 1, y: 1, z: 82}
+  # Ordinary vanilla tree candidates are shuffled each match; no tree is guaranteed at spawn.
+  tree:
+    - {x: -18, y: 0, z: -12}
+    - {x: -23, y: 0, z: -15}
+    - {x: -14, y: 0, z: -20}
+    - {x: 35, y: 0, z: -25}
+    - {x: 40, y: 0, z: -20}
+    - {x: 30, y: 0, z: -32}
+    - {x: -35, y: 0, z: 32}
+    - {x: -40, y: 0, z: 28}
+    - {x: 42, y: 0, z: 35}
+    - {x: 48, y: 0, z: 30}
+
+regions:
+  playable:
+    - min: {x: -81, y: -11, z: -81}
+      max: {x: 81, y: 64, z: 100}
+  mining:
+    - min: {x: -76, y: -11, z: -76}
+      max: {x: 76, y: -2, z: 76}
+  vegetation:
+    - min: {x: -65, y: -1, z: -65}
+      max: {x: 65, y: 1, z: 65}
+  no_generation:
+    - min: {x: -4, y: -1, z: -4}
+      max: {x: 4, y: 3, z: 4}
+    # Preserve the finished map lake, lava features and built structures.
+    - min: {x: -65, y: -3, z: -48}
+      max: {x: -48, y: 7, z: -36}
+    - min: {x: -69, y: -1, z: 11}
+      max: {x: -64, y: 5, z: 16}
+    - min: {x: 47, y: -3, z: -1}
+      max: {x: 50, y: 0, z: 2}
+    - min: {x: -65, y: 0, z: 31}
+      max: {x: -63, y: 2, z: 33}
+    - min: {x: 47, y: -3, z: -9}
+      max: {x: 53, y: 0, z: 0}
+    - min: {x: -65, y: -1, z: 15}
+      max: {x: -60, y: 6, z: 32}
+    - min: {x: 2, y: -1, z: 78}
+      max: {x: 5, y: 5, z: 80}
+    - min: {x: -3, y: -1, z: 79}
+      max: {x: 0, y: 7, z: 96}
+    - min: {x: -3, y: -1, z: 95}
+      max: {x: 0, y: 6, z: 101}
+    - min: {x: -67, y: 5, z: -43}
+      max: {x: -64, y: 7, z: -39}
+    - min: {x: -1, y: -1, z: 95}
+      max: {x: 5, y: 7, z: 101}
+    - min: {x: -65, y: -1, z: 14}
+      max: {x: -61, y: 3, z: 16}
+    - min: {x: -49, y: -3, z: -48}
+      max: {x: -42, y: 0, z: -36}
+    - min: {x: -3, y: -1, z: 78}
+      max: {x: 0, y: 5, z: 80}
+    - min: {x: 37, y: -3, z: -12}
+      max: {x: 48, y: 0, z: 0}
+    - min: {x: 40, y: -3, z: -1}
+      max: {x: 48, y: 0, z: 2}
+    - min: {x: -1, y: -1, z: 79}
+      max: {x: 5, y: 7, z: 96}
+    - min: {x: -75, y: -1, z: 15}
+      max: {x: -64, y: 7, z: 30}
+
+zombie_survival:
+  phantom_height: 4
+  generation:
+    trees:
+      count: [6, 9]
+      types: [oak, oak, birch]
+    vegetation:
+      count: 100
+    water:
+      count: 0 # The finished map supplies its own lake.
+    animals:
+      pairs: 1
+    ores:
+      multiplier: 1.0
+  enemies:
+    difficulty_multiplier: 1.0
+  # Normal default enemy progression, including rare late fantasy monsters.

@@ -136,6 +136,11 @@ public final class GamePlayer implements GameEntityBase {
         return state == PlayerState.ONLINE && bukkitPlayer() != null;
     }
 
+    public boolean isSneaking() {
+        Player player = attachedPlayer();
+        return player != null && player.isSneaking();
+    }
+
     public void setSpectator(boolean spectator) {
         setSpectator(spectator, locationOrSpawn());
     }
@@ -405,6 +410,17 @@ public final class GamePlayer implements GameEntityBase {
         playingState.addItem(stack);
     }
 
+    /** Add an item, dropping any inventory overflow at the player's current position. */
+    public void giveOrDrop(GameItem item) {
+        if (item == null) return;
+        Player player = visiblePlayer();
+        if (player == null) { giveItem(item); return; }
+        var stack = GameItemComponents.normalize(this,item.copyBukkitItem());
+        for (var overflow : player.getInventory().addItem(stack).values())
+            player.getWorld().dropItemNaturally(player.getLocation(),overflow);
+        capturePlayingState(player);
+    }
+
     public List<GameItem> inventory() {
         captureVisibleInventory();
         List<GameItem> items = new ArrayList<>();
@@ -537,10 +553,11 @@ public final class GamePlayer implements GameEntityBase {
         return player == null ? new Vector() : player.getVelocity().clone();
     }
 
+    /** Sets session-only damage protection; never writes the persistent Invulnerable NBT flag. */
     @Override
     public void setInvulnerable(boolean invulnerable) {
         playingState.invulnerable = invulnerable;
-        applyVisiblePlayer(player -> player.setInvulnerable(invulnerable));
+        applyVisiblePlayer(player -> player.setInvulnerable(false));
     }
 
     @Override
@@ -810,6 +827,9 @@ public final class GamePlayer implements GameEntityBase {
         // spectator overlay can be written back onto the disconnecting entity.
         state = PlayerState.OFFLINE;
 
+        // Never let session protection become durable player data, including non-spectators.
+        player.setInvulnerable(false);
+
         // Spectatorship is intentionally preserved in memory across relogs.
         // Only remove its Bukkit projection so Minecraft cannot serialize
         // spectator flight/inventory state or any legacy projection bits.
@@ -881,6 +901,8 @@ public final class GamePlayer implements GameEntityBase {
 
     void prepareForWorldExit() {
         cancelRespawn();
+        playingState.invulnerable = false;
+        playingState.invisible = false;
         restorePlayingState(state == PlayerState.ONLINE ? playerInCurrentWorld() : null);
     }
 
@@ -999,6 +1021,8 @@ public final class GamePlayer implements GameEntityBase {
             } else {
                 SpectatorProjection.applyNonSpectatorOverlay(player, playingState);
             }
+            // Reconcile visibility even if a previous session was already closed.
+            JavaPlugin.getPlugin(Donutgame.class).spectatorService().hideSpectator(player);
             assertPhysicalPlayingOverlay(player, "playing state restore");
             player.updateInventory();
         }

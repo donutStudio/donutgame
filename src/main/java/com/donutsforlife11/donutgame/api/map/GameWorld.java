@@ -37,6 +37,7 @@ public final class GameWorld extends PaperWorldMethods {
     private final GameWorldGamerules gamerules = new GameWorldGamerules(this);
     private World bukkitWorld;
     private long generation;
+    private final java.util.Set<Long> preparationChunks = new java.util.HashSet<>();
     private boolean hungerEnabled = true;
     private boolean playerCollisionsEnabled;
     private long worldEditBlockLimit = DEFAULT_WORLD_EDIT_BLOCK_LIMIT;
@@ -60,6 +61,7 @@ public final class GameWorld extends PaperWorldMethods {
 
     void setBukkitWorld(World bukkitWorld) {
         if (this.bukkitWorld != bukkitWorld) {
+            releasePreparedChunks();
             generation++;
         }
         this.bukkitWorld = bukkitWorld;
@@ -159,8 +161,55 @@ public final class GameWorld extends PaperWorldMethods {
         return GameEntityHandle.create(this, dropped);
     }
 
+    /** Heightmap lookup; callers can test isChunkLoaded first to avoid chunk I/O. */
+    public GameLocation surfaceAt(int x, int z) {
+        return GameLocationHandle.create(this, requireWorld().getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(.5, 1, .5));
+    }
+
+    public java.util.List<GameEntity> entities() {
+        return requireWorld().getEntities().stream().filter(e -> !(e instanceof org.bukkit.entity.Player))
+            .map(e -> GameEntityHandle.create(this, e)).toList();
+    }
+
+    /** Veto every proposed change before applying any of a native tree. */
+    public boolean generateTree(GameLocation location, java.util.Random random, org.bukkit.TreeType type,
+                                java.util.function.Predicate<GameBlock> canReplace) {
+        var proposed = new java.util.ArrayList<org.bukkit.block.BlockState>();
+        boolean success = requireWorld().generateTree(toBukkit(location), random, type,
+            (java.util.function.Predicate<org.bukkit.block.BlockState>) state -> { proposed.add(state); return false; });
+        if (!success || proposed.isEmpty() || proposed.stream().anyMatch(state -> !canReplace.test(blockAt(GameLocationHandle.create(this, state.getLocation()))))) return false;
+        for (var state : proposed) state.update(true, false);
+        return true;
+    }
+
+    public GameBlock rayTraceBlocks(GameLocation start, org.bukkit.util.Vector direction, double distance) {
+        var hit = requireWorld().rayTraceBlocks(toBukkit(start), direction.clone(), distance, org.bukkit.FluidCollisionMode.NEVER, true);
+        return hit == null || hit.getHitBlock() == null ? null : blockAt(GameLocationHandle.create(this, hit.getHitBlock().getLocation()));
+    }
+
     public GameEntity blockDisplay(GameLocation location, GameBlockType block, float scale) {
         return blockDisplay(location, block.material().createBlockData(), scale);
+    }
+
+    public GameEntity itemDisplay(GameLocation location, com.donutsforlife11.donutgame.api.item.GameItem item) {
+        var display = requireWorld().spawn(toBukkit(location), org.bukkit.entity.ItemDisplay.class);
+        display.setItemStack(item.copyBukkitItem());
+        return GameEntityHandle.create(this, display);
+    }
+
+    public GameEntity interaction(GameLocation location, float width, float height) {
+        if (!Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) throw new IllegalArgumentException("Invalid interaction size");
+        var interaction = requireWorld().spawn(toBukkit(location), org.bukkit.entity.Interaction.class);
+        interaction.setInteractionWidth(width); interaction.setInteractionHeight(height);
+        interaction.setResponsive(true);
+        return GameEntityHandle.create(this, interaction);
+    }
+
+    public GameEntity textDisplay(GameLocation location, net.kyori.adventure.text.Component text) {
+        var display = requireWorld().spawn(toBukkit(location), org.bukkit.entity.TextDisplay.class);
+        display.text(text);
+        display.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+        return GameEntityHandle.create(this, display);
     }
 
     /** Preserves orientation and other properties of the displayed block. */
@@ -280,6 +329,44 @@ public final class GameWorld extends PaperWorldMethods {
     public boolean isChunkLoaded(int blockX, int blockZ) {
         World world = requireWorld();
         return world.isChunkLoaded(blockX >> 4, blockZ >> 4);
+    }
+
+    /** Prepare and retain existing terrain until releasePreparedChunks; never generate missing chunks. */
+    public java.util.concurrent.CompletableFuture<Void> loadChunks(java.util.List<GameRegion> regions) {
+        var chunks = new java.util.HashSet<Long>();
+        for (var region : regions) {
+            GameScope.requireLocation(this,region.min());
+            GameScope.requireLocation(this,region.max());
+            for (int x = region.min().blockX() >> 4; x <= region.max().blockX() >> 4; x++)
+                for (int z = region.min().blockZ() >> 4; z <= region.max().blockZ() >> 4; z++) {
+                    chunks.add(((long)x << 32) | (z & 0xffffffffL));
+                    if (chunks.size() > 4096) throw new IllegalArgumentException("Chunk preparation exceeds 4096 chunks");
+                }
+        }
+        var pending = new java.util.ArrayList<java.util.concurrent.CompletableFuture<Void>>();
+        long currentGeneration = generation;
+        for (long key : chunks) {
+            var future = new java.util.concurrent.CompletableFuture<Void>();
+            pending.add(future);
+            requireWorld().getChunkAtAsync((int)(key >> 32),(int)key,false, chunk -> {
+                try {
+                    var world = requireBukkitWorld(currentGeneration);
+                    if (chunk != null) {
+                        world.addPluginChunkTicket((int)(key >> 32),(int)key,JavaPlugin.getPlugin(Donutgame.class));
+                        preparationChunks.add(key);
+                    }
+                    future.complete(null);
+                }
+                catch (RuntimeException failure) { future.completeExceptionally(failure); }
+            });
+        }
+        return java.util.concurrent.CompletableFuture.allOf(pending.toArray(java.util.concurrent.CompletableFuture[]::new));
+    }
+
+    public void releasePreparedChunks() {
+        if (bukkitWorld != null) for (long key : preparationChunks)
+            bukkitWorld.removePluginChunkTicket((int)(key >> 32),(int)key,JavaPlugin.getPlugin(Donutgame.class));
+        preparationChunks.clear();
     }
 
     public GameWorldGamerules gamerules() {

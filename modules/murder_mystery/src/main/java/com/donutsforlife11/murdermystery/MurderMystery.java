@@ -93,15 +93,17 @@ public final class MurderMystery extends GameModule {
             }
             // RODO: Review text and string identifiers below before release.
             GameLocation spawn = world().getPoints("spawn").get(i % world().getPoints("spawn").size());
-            player.setSpectator(false, spawn);
-            player.setGameMode(GameMode.ADVENTURE);
-            player.setSpawnPoint(spawn);
-            player.clearItems();
-            player.clearActivePotionEffects();
-            player.heal();
-            player.clearExperience();
-            // RODO: Review text and string identifiers below before release.
-            GameKits.give(this, player, kits.getConfigurationSection("player"));
+            player.respawn(0, () -> {
+                player.setGameMode(GameMode.ADVENTURE);
+                player.setSpawnPoint(spawn);
+                player.clearItems();
+                player.clearActivePotionEffects();
+                player.heal();
+                player.clearExperience();
+                // RODO: Review text and string identifiers below before release.
+                GameKits.give(this, player, kits.getConfigurationSection("player"));
+                return spawn;
+            });
         }
         sharedKillClock = killTime();
         monsters.forEach(id -> killClocks.put(id, killTime()));

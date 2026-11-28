@@ -45,6 +45,13 @@ public class PlayerWorldStateService implements Listener {
     public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         save(player, event.getFrom());
+        if (isolatedWorldIds.contains(event.getFrom().getUID())
+            && !isolatedWorldIds.contains(player.getWorld().getUID())) {
+            // Clean game-owned NBT before applying the destination snapshot, including
+            // external teleports and destinations this player has never visited.
+            applyEmptyGameState(player);
+            player.setGameMode(GameMode.SURVIVAL);
+        }
         restoreOrReset(player, player.getWorld());
     }
 

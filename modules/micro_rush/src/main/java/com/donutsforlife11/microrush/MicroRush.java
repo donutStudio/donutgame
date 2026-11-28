@@ -272,6 +272,7 @@ public final class MicroRush extends GameModule {
         if (current != null) current.stop();
         for (GamePlayer player : playerManager().getPlayers()) {
             player.cancelRespawn();
+            player.reset();
             player.setSpectator(true, player.getLocation());
         }
     }

@@ -37,6 +37,12 @@ public final class GameItem extends PaperItemMethods {
         return new GameItem(material);
     }
 
+    /** Hunger points restored by this item's current food component. */
+    public int nutrition() {
+        var food = item.getData(io.papermc.paper.datacomponent.DataComponentTypes.FOOD);
+        return food == null ? 0 : food.nutrition();
+    }
+
     public static GameItem of(GameItemType type) {
         Objects.requireNonNull(type, "type");
         return of(type.material());

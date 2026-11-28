@@ -32,9 +32,8 @@ public final class DoppelgangerNpcManager {
 
     DoppelgangerNpcManager(Doppelganger game) { this.game = game; paths = new DoppelgangerPathfinder(game); }
 
-    void load(List<GamePlayer> players) {
+    void load(List<GamePlayer> players, List<GameLocation> spawns) {
         Set<Material> passageTypes = materials(game.config().getStringList("npc.passage_blocks"));
-        var spawns = game.world().getPoints("spawn");
         int index = players.size();
         for (GamePlayer player : players) for (int i = 0; i < game.config().getInt("npc_per_player", 3); i++) {
             var entity = game.world().newNpc(spawns.get(index++ % spawns.size()), player.playerProfile());

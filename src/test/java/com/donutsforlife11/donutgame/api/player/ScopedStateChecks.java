@@ -58,6 +58,18 @@ public final class ScopedStateChecks {
             state.restoreAliveDefaults(20);
             SpectatorProjection.applyNonSpectatorOverlay(player, state);
         }
+        state.invulnerable = true;
+        var protectedPlayer = (org.bukkit.entity.Player) java.lang.reflect.Proxy.newProxyInstance(
+            ScopedStateChecks.class.getClassLoader(), new Class<?>[]{org.bukkit.entity.Player.class},
+            (proxy, method, values) -> {
+                if (method.getName().equals("setInvulnerable"))
+                    check(Boolean.FALSE.equals(values[0]), "Session protection must never write Invulnerable NBT");
+                return null;
+            });
+        SpectatorProjection.applyNonSpectatorOverlay(protectedPlayer, state);
+        check(state.invulnerable, "Removing physical protection preserves session protection");
+        state.reset(org.bukkit.GameMode.SURVIVAL);
+        check(!state.invulnerable && !state.invisible, "Round resets clear protection and invisibility");
         int[] callbacks = {0};
         state.health = 0;
         GameLocation prepared = state.prepareRespawn(20, () -> {

@@ -46,7 +46,7 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
 
     // Exact policies for Paper types used as detached data, plus nested types of these values.
     private static final Set<String> VALUES = Set.of(
-        "org.bukkit.Color", "org.bukkit.Difficulty", "org.bukkit.GameMode", "org.bukkit.GameRule",
+        "org.bukkit.Color", "org.bukkit.Difficulty", "org.bukkit.GameMode", "org.bukkit.GameRule", "org.bukkit.TreeType", "org.bukkit.Tag",
         "org.bukkit.Keyed", "org.bukkit.Material", "org.bukkit.NamespacedKey", "org.bukkit.Particle",
         "org.bukkit.scoreboard.Team.OptionStatus", "org.bukkit.Sound", "org.bukkit.SoundCategory", "org.bukkit.Axis", "org.bukkit.DyeColor",
         "org.bukkit.WeatherType", "org.bukkit.attribute.Attribute", "org.bukkit.attribute.AttributeModifier",
@@ -56,7 +56,8 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
         "org.bukkit.configuration.file.YamlConfiguration", "org.bukkit.enchantments.Enchantment",
         "org.bukkit.entity.EntityType", "org.bukkit.entity.Pose", "org.bukkit.event.EventPriority",
         "org.bukkit.inventory.EquipmentSlot", "org.bukkit.inventory.EquipmentSlotGroup",
-        "org.bukkit.inventory.ItemStack", "org.bukkit.inventory.meta.ItemMeta",
+        "org.bukkit.inventory.ItemStack", "org.bukkit.inventory.meta.ItemMeta", "org.bukkit.inventory.meta.Damageable", "org.bukkit.inventory.meta.SkullMeta",
+        "org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason",
         "org.bukkit.potion.PotionEffect", "org.bukkit.potion.PotionEffectType", "org.bukkit.util.Vector",
         "org.bukkit.util.BlockVector", "org.bukkit.util.BoundingBox",
         "com.destroystokyo.paper.profile.PlayerProfile", "com.destroystokyo.paper.profile.ProfileProperty",

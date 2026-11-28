@@ -41,6 +41,63 @@ public interface GameEntityBase extends PaperEntityMethods {
 
     UUID uuid();
 
+    /** Native mob aggression and navigation, without replacing vanilla goals. */
+    default void setTarget(GameEntityBase target) {
+        var mob = requireMob();
+        if (target == null) { mob.setTarget(null); return; }
+        GameScope.requireLocation(world(), target.getLocation());
+        var entity = GameEntityHandle.requireBukkitEntity(target);
+        if (!(entity instanceof LivingEntity living)) throw new IllegalArgumentException("Target must be living.");
+        mob.setTarget(living);
+    }
+
+    default GameEntityBase getTarget() { return GameEntityHandle.wrap(world(), requireMob().getTarget()); }
+
+    /** Inspect the existing path only; this does not run a path search. */
+    default boolean pathReaches(GameLocation destination, double tolerance) {
+        GameScope.requireLocation(world(), destination);
+        var path = requireMob().getPathfinder().getCurrentPath();
+        if (path == null || !path.canReachFinalPoint()) return false;
+        var end = path.getFinalPoint();
+        return end != null && end.distanceSquared(GameLocationHandle.toBukkit(destination, world())) <= tolerance * tolerance;
+    }
+
+    default boolean moveTo(GameLocation destination, double speed) {
+        return requireMob().getPathfinder().moveTo(GameLocationHandle.toBukkit(destination, world()), speed);
+    }
+
+    default void stopNavigation() { requireMob().getPathfinder().stopPathfinding(); }
+
+    default void setPersistent(boolean persistent) {
+        requireEntity().setPersistent(persistent);
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) mob.setRemoveWhenFarAway(!persistent);
+    }
+
+    default void setCanPickupItems(boolean pickup) { requireLivingEntity().setCanPickupItems(pickup); }
+
+    default void setEquipmentDropChance(EquipmentSlot slot, float chance) {
+        requireEquipment().setDropChance(slot, Math.max(0, Math.min(1, chance)));
+    }
+
+    default void setBaby(boolean baby) {
+        if (requireEntity() instanceof org.bukkit.entity.Zombie zombie) {
+            if (baby) zombie.setBaby(); else zombie.setAdult();
+        }
+        else if (requireEntity() instanceof org.bukkit.entity.Ageable ageable) {
+            if (baby) ageable.setBaby(); else ageable.setAdult();
+        } else throw new IllegalStateException("Entity has no age.");
+    }
+
+    default void ignite() {
+        if (requireEntity() instanceof org.bukkit.entity.Creeper creeper) creeper.ignite();
+        else throw new IllegalStateException("Entity is not a creeper.");
+    }
+
+    private org.bukkit.entity.Mob requireMob() {
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) return mob;
+        throw new IllegalStateException("Entity is not a mob.");
+    }
+
     /** Current world-space hitbox, including entity scale. */
     default org.bukkit.util.BoundingBox getBoundingBox() { return requireEntity().getBoundingBox(); }
 

@@ -38,6 +38,50 @@ public final class GameBlock extends PaperBlockMethods {
         return world;
     }
 
+    public float hardness() { return block().getType().getHardness(); }
+
+    /** Vanilla tool speed, including item components/enchantments. */
+    public float toolDestroySpeed(com.donutsforlife11.donutgame.api.item.GameItem tool) {
+        return tool == null ? 1 : block().getDestroySpeed(tool.copyBukkitItem());
+    }
+
+    public boolean isContainer() { return block().getState() instanceof Container; }
+
+    public void addItems(java.util.List<com.donutsforlife11.donutgame.api.item.GameItem> items) {
+        editState(Container.class, container -> {
+            for (var item : items) container.getSnapshotInventory().addItem(item.copyBukkitItem());
+        });
+    }
+
+    /** Client crack overlay. A stable source id allows independent animations. */
+    public void showDamage(float progress, int sourceId, java.util.Collection<com.donutsforlife11.donutgame.api.player.GamePlayer> viewers) {
+        var at = block().getLocation();
+        for (var viewer : viewers) {
+            com.donutsforlife11.donutgame.internal.game.GameScope.requirePlayer(world.owner(), viewer);
+            var player = com.donutsforlife11.donutgame.api.player.GamePlayerHandle.bukkitPlayer(viewer);
+            if (player != null && player.getWorld() == at.getWorld() && player.getLocation().distanceSquared(at) < 4096)
+                player.sendBlockDamage(at, Math.max(0, Math.min(1, progress)), sourceId);
+        }
+    }
+
+    public void playHitEffect() {
+        var block = block();
+        var at = block.getLocation().add(.5, .5, .5);
+        at.getWorld().playSound(at, block.getBlockData().getSoundGroup().getHitSound(), .65f, .85f);
+        at.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, at, 3, .2, .2, .2, block.getBlockData());
+    }
+
+    public void destroy(boolean drops) {
+        var block = block();
+        if (drops) block.breakNaturally();
+        else {
+            var center = block.getLocation().add(.5,.5,.5);
+            block.getWorld().playSound(center,block.getBlockData().getSoundGroup().getBreakSound(),1,1);
+            block.getWorld().spawnParticle(org.bukkit.Particle.BLOCK,center,12,.3,.3,.3,block.getBlockData());
+            block.setType(org.bukkit.Material.AIR, true);
+        }
+    }
+
     public GameLocation getLocation() {
         world.requireCurrentGeneration(generation, "GameBlock");
         return new GameLocation(world, x, y, z);
@@ -96,6 +140,17 @@ public final class GameBlock extends PaperBlockMethods {
 
     public void setLootTable(GameLootTable lootTable) {
         setLootTable(lootTable, 0L);
+    }
+
+    /** Assign an existing server loot table (including built-in Minecraft tables). */
+    public void setLootTable(org.bukkit.NamespacedKey key, long seed) {
+        var table = org.bukkit.Bukkit.getLootTable(Objects.requireNonNull(key, "key"));
+        if (table == null) throw new IllegalArgumentException("Unknown loot table: " + key);
+        editState(BlockState.class, state -> {
+            if (!(state instanceof Lootable lootable)) throw new IllegalStateException("Block is not lootable");
+            if (state instanceof Container container) container.getSnapshotInventory().clear();
+            lootable.setLootTable(table); lootable.setSeed(seed);
+        });
     }
 
     public void setLootTable(GameLootTable lootTable, long seed) {

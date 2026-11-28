@@ -73,19 +73,21 @@ final class VoidWarsPlayers {
             player.setSpectator(true, startLocation);
             return;
         }
-        player.setSpectator(false, startLocation);
-        player.setGameMode(GameMode.SURVIVAL);
-        player.heal();
-        player.setFoodLevel(20);
-        player.setSaturation(20);
-        player.setArrowsInBody(0);
-        player.clearActivePotionEffects();
-        player.clearExperience();
-        player.setLevel(99);
-        player.setExp(0.99f);
-        if (clearItems) {
-            player.clearItems();
-        }
+        player.respawn(0, () -> {
+            player.setGameMode(GameMode.SURVIVAL);
+            player.heal();
+            player.setFoodLevel(20);
+            player.setSaturation(20);
+            player.setArrowsInBody(0);
+            player.clearActivePotionEffects();
+            player.clearExperience();
+            player.setLevel(99);
+            player.setExp(0.99f);
+            if (clearItems) {
+                player.clearItems();
+            }
+            return startLocation;
+        });
     }
 
     int kills(GamePlayer player) {

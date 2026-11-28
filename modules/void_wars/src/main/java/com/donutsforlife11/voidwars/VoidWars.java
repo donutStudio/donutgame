@@ -114,6 +114,10 @@ public class VoidWars extends GameModule {
         roundEnding = true;
         roundStarted = false;
         players.cancelRespawns();
+        for (GamePlayer winner : winners) {
+            winner.setSpectator(true, world().getPoint(SPAWN));
+            winner.setVelocity(new org.bukkit.util.Vector());
+        }
         if (roundTimer != null) {
             roundTimer.cancel();
             roundTimer = null;
@@ -129,9 +133,6 @@ public class VoidWars extends GameModule {
             uiManager().playSound(winners, GameSound.of(Sound.UI_TOAST_CHALLENGE_COMPLETE).volume(1f).pitch(1.675f));
             if (!winners.isEmpty()) {
                 uiManager().subtitle(playerManager().getPlayers(), winnerSubtitle(winners));
-            }
-            for (GamePlayer winner : winners) {
-                winner.setSpectator(true, winner.getLocation());
             }
             if (round >= maxRounds) {
                 timeManager().newTimer(100).onFinish(ignored -> {

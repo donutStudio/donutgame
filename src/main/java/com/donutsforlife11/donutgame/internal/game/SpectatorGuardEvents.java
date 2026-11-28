@@ -159,7 +159,10 @@ public class SpectatorGuardEvents implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void preventDamage(EntityDamageEvent event) {
-        if (event.getEntity() instanceof Player player && isSpectator(player)) {
+        if (!(event.getEntity() instanceof Player player)) return;
+        var game = moduleService.getGameOfPlayer(player);
+        GamePlayer protectedPlayer = game == null ? null : PlayerManagerHandle.getPlayer(game.playerManager(), player);
+        if (protectedPlayer != null && (protectedPlayer.isSpectator() || protectedPlayer.isInvulnerable())) {
             event.setCancelled(true);
             player.setFireTicks(0);
             player.setFallDistance(0.0f);

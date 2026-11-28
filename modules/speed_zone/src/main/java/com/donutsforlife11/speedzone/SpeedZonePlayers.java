@@ -122,10 +122,12 @@ final class SpeedZonePlayers {
             return;
         }
 
-        player.setSpectator(false, start);
-        player.setGameMode(GameMode.SURVIVAL);
-        resetPlayerState(player);
-        applyCheckpointLoadout(player, 0, false);
+        player.respawn(0, () -> {
+            player.setGameMode(GameMode.SURVIVAL);
+            resetPlayerState(player);
+            applyCheckpointLoadout(player, 0, false);
+            return start;
+        });
     }
 
     private void resetPlayerState(GamePlayer player) {

@@ -27,6 +27,7 @@ import net.kyori.adventure.text.format.TextDecoration;
 public final class Doppelganger extends GameModule {
     private final Map<UUID,DoppelgangerPlayerData> players = new LinkedHashMap<>();
     private final Map<UUID,GameLocation> startingSpawns = new LinkedHashMap<>();
+    private final List<GameLocation> spawnOrder = new ArrayList<>();
     private GameTeam sheriffs, doppelgangers;
     private DoppelgangerNpcManager npcs;
     private DoppelgangerDeathMarkers markers;
@@ -49,6 +50,9 @@ public final class Doppelganger extends GameModule {
         participantCount = participants.size();
 
         world().setSpawnLocation(spawns.getFirst());
+        spawnOrder.clear();
+        spawnOrder.addAll(spawns);
+        Collections.shuffle(spawnOrder);
         world().setHungerEnabled(false);
         originalCollisions = world().playerCollisionsEnabled();
         world().setPlayerCollisionsEnabled(false);
@@ -76,20 +80,21 @@ public final class Doppelganger extends GameModule {
             var player = participants.get(i);
             (i < sheriffCount ? sheriffs : doppelgangers).addPlayer(player);
             players.put(player.uuid(),new DoppelgangerPlayerData(player.playerProfile(),sharedStrikes));
-            var spawn = spawns.get(i % spawns.size());
+            var spawn = spawnOrder.get(i % spawnOrder.size());
             startingSpawns.put(player.uuid(),spawn);
             player.setSpawnPoint(spawn);
-            player.setSpectator(false,spawn);
-            player.setGameMode(GameMode.SURVIVAL);
-            player.clearActivePotionEffects();
-            player.clearItems();
-            player.setInvulnerable(false);
-            player.setInvisible(false);
-            effect(player,PotionEffectType.INVISIBILITY,PotionEffect.INFINITE_DURATION,0);
-            player.setAttributeBase(Attribute.MAX_HEALTH,20);
-            player.setHealth(20);
-            player.setFoodLevel(20);
-            player.setFireTicks(0);
+            player.respawn(0, () -> {
+                player.setGameMode(GameMode.SURVIVAL);
+                player.clearActivePotionEffects();
+                player.clearItems();
+                player.setInvisible(false);
+                effect(player,PotionEffectType.INVISIBILITY,PotionEffect.INFINITE_DURATION,0);
+                player.setAttributeBase(Attribute.MAX_HEALTH,20);
+                player.setHealth(20);
+                player.setFoodLevel(20);
+                player.setFireTicks(0);
+                return spawn;
+            });
         }
         playerManager().getPlayers().forEach(this::spectatorMenu);
         markers = new DoppelgangerDeathMarkers(this);
@@ -115,7 +120,7 @@ public final class Doppelganger extends GameModule {
     private String names(GameTeam team) { return String.join(", ",team.getPlayers().stream().map(GamePlayer::name).toList()); }
 
     @Override public void onStart() {
-        npcs.load(players.keySet().stream().map(id -> playerManager().getPlayer(id)).filter(this::alive).toList());
+        npcs.load(players.keySet().stream().map(id -> playerManager().getPlayer(id)).filter(this::alive).toList(),spawnOrder);
         revealTeam(sheriffs,"SHERIFF",NamedTextColor.BLUE,config().getBoolean("sheriffs_know_each_other",true));
         revealTeam(doppelgangers,"DOPPELGANGER",NamedTextColor.RED,config().getBoolean("doppelgangers_know_each_other",true));
         running = true;
@@ -151,7 +156,7 @@ public final class Doppelganger extends GameModule {
             .setNametagVisibility(know ? OptionStatus.FOR_OTHER_TEAMS : OptionStatus.NEVER).setTeamGlow(know);
     }
     private int durationTicks() { return Math.max(1,config().getInt("game_duration",180))*20; }
-    private int exposureTicks() { return Math.max(0,config().getInt("expose_reveal",config().getInt("expose_duration",7)))*20; }
+    private int exposureTicks() { return Math.max(0,config().getInt("expose_reveal",config().getInt("expose_reveal",7)))*20; }
     double followRadius() { return Math.max(1,config().getDouble("npc.follow_radius",config().getDouble("npc_follow_radius",10))); }
     boolean running() { return running && !ending; }
     boolean isDoppelganger(GamePlayer player) { return player != null && player.getTeam() == doppelgangers; }
@@ -230,6 +235,7 @@ public final class Doppelganger extends GameModule {
             killer.setSkin(skin);
             state.currentSkin = skin.clone();
             effect(killer,PotionEffectType.GLOWING,exposureTicks(),0);
+            effect(killer,PotionEffectType.INVISIBILITY,exposureTicks() * 3,0);
             state.clearCooldown();
             int ticks = Math.max(0,config().getInt("kill_cooldown",15))*20;
             if (ticks > 0) state.cooldown = timeManager().newTimer(ticks).start();
@@ -354,6 +360,7 @@ public final class Doppelganger extends GameModule {
         if (sheriffs != null) sheriffs.setTeamGlow(false);
         if (doppelgangers != null) doppelgangers.setTeamGlow(false);
         startingSpawns.clear();
+        spawnOrder.clear();
     }
     @Override public void onUnload() {
         if (sheriffLayouts != null) sheriffLayouts.saveAll();

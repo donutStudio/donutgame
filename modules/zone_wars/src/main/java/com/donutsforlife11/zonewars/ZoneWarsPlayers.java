@@ -80,16 +80,18 @@ final class ZoneWarsPlayers {
         if (spawn == null) { player.setSpectator(true, game.world().getSpawnLocation()); return; }
         player.cancelRespawn();
         player.setSpawnPoint(spawn);
-        player.setSpectator(false, spawn);
-        player.setGameMode(GameMode.SURVIVAL);
-        player.heal();
-        player.clearActivePotionEffects();
-        player.setFoodLevel(20);
-        player.clearItems();
-        // RODO: Review text and string identifiers below before release.
-        GameKits.give(game, player, kit.getConfigurationSection("kit"));
-        game.prepareLayout(player);
-        player.setSpectatableTeams(() -> game.teamManager().getTeams());
+        player.respawn(0, () -> {
+            player.setGameMode(GameMode.SURVIVAL);
+            player.heal();
+            player.clearActivePotionEffects();
+            player.setFoodLevel(20);
+            player.clearItems();
+            // RODO: Review text and string identifiers below before release.
+            GameKits.give(game, player, kit.getConfigurationSection("kit"));
+            game.prepareLayout(player);
+            player.setSpectatableTeams(() -> game.teamManager().getTeams());
+            return spawn;
+        });
     }
 
     boolean inSpawn(GameLocation location) { return spawnRegions.stream().anyMatch(region -> region.contains(location)); }

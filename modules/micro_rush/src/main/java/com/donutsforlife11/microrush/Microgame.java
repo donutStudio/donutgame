@@ -30,10 +30,15 @@ public abstract class Microgame {
     public boolean beginOvertime() { return false; }
     public void setupPlayer(GamePlayer player) {
         GameLocation spawn = spawn(game.team(player));
-        player.resetAttributeBase(org.bukkit.attribute.Attribute.ATTACK_SPEED);
-        player.cancelRespawn();
+        player.reset();
         player.setSpawnPoint(spawn);
-        player.setSpectator(false, spawn);
+        // Respawn handles players whose vanilla death callback is still pending.
+        player.respawn(0, () -> {
+            preparePlayer(player);
+            return spawn;
+        });
+    }
+    private void preparePlayer(GamePlayer player) {
         player.setGameMode(GameMode.SURVIVAL);
         player.clearActivePotionEffects();
         player.clearItems();
