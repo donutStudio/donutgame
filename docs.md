@@ -1,6 +1,6 @@
 # Donutgame module API
 
-A `GameModule` owns one `GameWorld` and its managers. Use Donutgame objects for live players, entities, blocks, worlds, and teams. Paper values such as `Material`, `Sound`, and `Vector` are available; `ItemStack` interoperability copies the stack. The module compiler check uses resolved Java types, including nested generics. It is an API boundary within this build, not a JVM sandbox.
+Import `com.donutsforlife11.donutgame.api.game.GameModule` for the module contract. A `GameModule` owns one `GameWorld` and its managers. Lifecycle transitions and resource cleanup live in the internal `ModuleRuntime`; module code only implements hooks and uses scoped capabilities. Use Donutgame objects for live players, entities, blocks, worlds, and teams. Paper values such as `Material`, `Sound`, and `Vector` are available; `ItemStack` interoperability copies the stack. The module compiler check uses resolved Java types, including nested generics. It is an API boundary within this build, not a JVM sandbox.
 
 A worldless `GameLocation` resolves against the receiving operation's world. Once bound, it cannot be rebound to another world and becomes stale when the map is replaced. Reacquire points, regions, and blocks from `game.world()` after a reload. Registered players can carry their playing state through replacement; entity and NPC handles belong to a single world generation. Ordinary entity identity uses the world, generation, and UUID; events reuse the registered player or NPC when available.
 
@@ -9,6 +9,10 @@ A worldless `GameLocation` resolves against the receiving operation's world. Onc
 Use `@GameEventHandler` on a method accepting `GameEvent<PaperEventType>`, and register external handler objects with `registerGameEventHandlers(target)`. Paper event classes are type tokens. The supported families and participant rules are in `GameEventRegistrar`; unlisted events do not dispatch. Event views are valid only during the handler. Generated event methods check the wrapped event at runtime. Java exposes the same methods on each GameEvent type, so a method called on an unsupported event throws. Location writes must stay in the owning world. Death cleanup receives the owned victim; a foreign killer is omitted.
 
 To add a Paper delegate, list its method name under the relevant Paper type in `PaperFacadeGenerateTask`. The build discovers supported signatures on pinned Paper, wraps entities, blocks, and locations, and maps supported lists to scoped snapshots. Use an explicit delegate body for custom behavior such as copying mutable vectors or keeping world updates quiet. Player state overrides stay in the handwritten API. Run with JDK 25. `checkModuleApiBoundary` validates examples and compilation fixtures.
+
+Root build conventions supply the framework/Paper dependencies, Java 25 compilation and API boundary checks to every Java module. `assemble`, `build`, and direct jar tasks keep archives in each project's `build/libs` and copy the deployable archive into the root `jars/` directory. The root export is the shaded plugin jar. Copies replace existing files, including when archives themselves are up to date.
+
+Map loads, resets and schematic placements share a per-game operation queue. Await the returned future before using a placement. Lifecycle and teleport continuations return to the server thread. Joining through commands, server locking and initial loading uses the same membership transfer policy.
 
 **GameModule**
 ```java
@@ -463,15 +467,26 @@ float getSaturation() // Returns the player's saturation
 void setArrowsInBody(int arrows) // Sets the arrows in a player's body
 int getArrowsInBody() // Returns the arrows in a player's body
 void reset() // Resets the player to the default state, including gamemode, inventory, health, attributes, effects, arrows in body, fire ticks, everything
-// Items (more may be added in future)
-void giveItem(GameItemType item) // Gives an item to a player
-void giveItem(GameItem item) // Similar to above but takes in a GameItem
-List<GameItem> inventory() // Returns a player's inventory
-List<GameItem> hotbar() // Kinda like above but constrained to only the hotbar
-GameItem getInventoryItem(int slot) // Reads a copied stack from the current playing inventory
-void setInventoryItem(int slot, GameItem item) // Sets a copied stack; null clears the slot
-// Slots: 0-8 hotbar, 9-35 main storage, 36 feet, 37 legs, 38 chest, 39 head, 40 offhand
+GameInventory inventory() // the playing inventory, including while offline or spectating
 ```
+
+**GameInventory**
+```java
+List<GameItem> contents() // copied storage slots 0-35, retaining empty slots
+List<GameItem> hotbar() // copied slots 0-8
+GameItem get(int slot) // copied stack; null when empty
+void set(int slot, GameItem item) // copied stack; null clears the slot
+GameItem getHotbar(int slot)
+void setHotbar(int slot, GameItem item)
+void give(GameItemType item)
+void give(GameItem item)
+void giveOrDrop(GameItem item) // drop visible inventory overflow at the player's location
+void clear()
+void clear(GameItem matching) // remove similar stacks; null clears everything
+// slots 0-8 hotbar, 9-35 storage, 36-39 feet/legs/chest/head, 40 offhand
+```
+
+`InventoryLayouts` in `api.item` persists kit arrangements for all modules. It restores only the current kit, preserving item counts and falling back to the current kit if an old arrangement no longer fits.
 
 ## TEAM SYSTEM
 **TeamManager**

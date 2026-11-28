@@ -14,7 +14,7 @@ import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.donutgame.api.team.GameTeam;
 import com.donutsforlife11.donutgame.api.time.GameTimer;
 import com.donutsforlife11.donutgame.api.ui.GameSound;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -68,15 +68,9 @@ public final class SpeedZone extends GameModule {
 
     @Override
     public void onStart() {
-        border = borderManager().newBorder(
-            BorderShape.CUBOID,
-            checkpoints.get(0),
-            new Vector(initialBorder, borderHeight, initialBorder)
-        );
+        border = borderManager().newBorder(BorderShape.CUBOID, checkpoints.get(0), new Vector(initialBorder, borderHeight, initialBorder));
 
-        timer = timeManager().newTimer()
-            .onTick(tick -> tickGame(tick.elapsedTicks()))
-            .start();
+        timer = timeManager().newTimer().onTick(tick -> tickGame(tick.elapsedTicks())).start();
     }
 
     private void tickGame(int elapsedTicks) {
@@ -120,8 +114,7 @@ public final class SpeedZone extends GameModule {
 
         double checkpointLoss = initialBorder * borderCheckpointLoss / checkpoints.size();
         double lapLoss = initialBorder * borderLapLoss;
-        double width = Math.max(0.0,
-            initialBorder - frontCheckpointEvents * checkpointLoss - frontLapEvents * lapLoss);
+        double width = Math.max(0.0, initialBorder - frontCheckpointEvents * checkpointLoss - frontLapEvents * lapLoss);
         border.setDimensions(new Vector(width, borderHeight, width), borderShrinkTicks);
     }
 
@@ -147,14 +140,8 @@ public final class SpeedZone extends GameModule {
         t = Math.clamp(t, 0.0, 1.0);
         GameLocation a = checkpoints.get(segment);
         GameLocation b = checkpoints.get((segment + 1) % checkpoints.size());
-        return new GameLocation(
-            world(),
-            a.x() + (b.x() - a.x()) * t,
-            a.y() + (b.y() - a.y()) * t,
-            a.z() + (b.z() - a.z()) * t,
-            (float) a.yaw(),
-            (float) a.pitch()
-        );
+        return new GameLocation(world(), a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t, a.z() + (b.z() - a.z()) * t, (float) a.yaw(),
+                (float) a.pitch());
     }
 
     double progress(int completedLaps, int segmentIndex, GameLocation position) {
@@ -164,8 +151,7 @@ public final class SpeedZone extends GameModule {
         double dy = b.y() - a.y();
         double dz = b.z() - a.z();
         double lengthSquared = dx * dx + dy * dy + dz * dz;
-        double t = lengthSquared <= 1.0e-12 ? 0.0 :
-            ((position.x() - a.x()) * dx + (position.y() - a.y()) * dy + (position.z() - a.z()) * dz) / lengthSquared;
+        double t = lengthSquared <= 1.0e-12 ? 0.0 : ((position.x() - a.x()) * dx + (position.y() - a.y()) * dy + (position.z() - a.z()) * dz) / lengthSquared;
         t = Math.clamp(t, 0.0, 1.0);
         return completedLaps * lapDistance + cumulativeLengths[segmentIndex] + t * segmentLengths[segmentIndex];
     }
@@ -173,9 +159,7 @@ public final class SpeedZone extends GameModule {
     boolean passedNextCheckpoint(int segmentIndex, GameLocation position) {
         GameLocation a = checkpoints.get(segmentIndex);
         GameLocation b = checkpoints.get((segmentIndex + 1) % checkpoints.size());
-        return (position.x() - b.x()) * (b.x() - a.x())
-            + (position.y() - b.y()) * (b.y() - a.y())
-            + (position.z() - b.z()) * (b.z() - a.z()) >= 0.0;
+        return (position.x() - b.x()) * (b.x() - a.x()) + (position.y() - b.y()) * (b.y() - a.y()) + (position.z() - b.z()) * (b.z() - a.z()) >= 0.0;
     }
 
     void finish(Collection<GamePlayer> winners) {

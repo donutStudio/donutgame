@@ -66,19 +66,15 @@ public class SidebarEntry {
     public static SidebarEntry fraction(String label, IntSupplier numerator, IntSupplier denominator) {
         Objects.requireNonNull(numerator);
         Objects.requireNonNull(denominator);
-        return labeled(label, false, player -> Component.text()
-            .append(Component.text(numerator.getAsInt(), NamedTextColor.YELLOW))
-            .append(Component.text("/" + denominator.getAsInt(), NamedTextColor.GRAY))
-            .build());
+        return labeled(label, false, player -> Component.text().append(Component.text(numerator.getAsInt(), NamedTextColor.YELLOW))
+                .append(Component.text("/" + denominator.getAsInt(), NamedTextColor.GRAY)).build());
     }
 
     public static SidebarEntry fraction(String label, Function<GamePlayer, Integer> numerator, Function<GamePlayer, Integer> denominator) {
         Objects.requireNonNull(numerator);
         Objects.requireNonNull(denominator);
-        return labeled(label, true, player -> Component.text()
-            .append(Component.text(numerator.apply(player), NamedTextColor.AQUA))
-            .append(Component.text("/" + denominator.apply(player), NamedTextColor.GRAY))
-            .build());
+        return labeled(label, true, player -> Component.text().append(Component.text(numerator.apply(player), NamedTextColor.AQUA))
+                .append(Component.text("/" + denominator.apply(player), NamedTextColor.GRAY)).build());
     }
 
     public static SidebarEntry time(String label, int ticks) {
@@ -145,7 +141,7 @@ public class SidebarEntry {
         }
         String renderedLabelText = label.apply(player);
         Component renderedLabel = Component.text(renderedLabelText == null || renderedLabelText.isBlank() ? "" : renderedLabelText + ": ", NamedTextColor.WHITE)
-            .shadowColor(ShadowColor.shadowColor(0, 0, 0, 128));
+                .shadowColor(ShadowColor.shadowColor(0, 0, 0, 128));
         if (playerSpecific) {
             return new RenderedEntry(Component.empty().append(renderedLabel).append(safe(score)), Component.empty());
         }

@@ -1,6 +1,8 @@
 package com.donutsforlife11.donutgame.internal.game;
 
-import java.util.Collections;
+import com.donutsforlife11.donutgame.api.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModuleHandle;
+
 import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
@@ -16,13 +18,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
 import com.donutsforlife11.donutgame.Donutgame;
-import com.donutsforlife11.donutgame.api.border.BorderManager;
-import com.donutsforlife11.donutgame.api.map.MapManager;
-import com.donutsforlife11.donutgame.api.player.PlayerManager;
-import com.donutsforlife11.donutgame.api.player.PlayerManagerHandle;
-import com.donutsforlife11.donutgame.api.team.TeamManager;
-import com.donutsforlife11.donutgame.api.time.TimeManager;
-import com.donutsforlife11.donutgame.api.ui.UIManager;
 
 public class ModuleService {
     private final Donutgame plugin;
@@ -30,6 +25,8 @@ public class ModuleService {
     private final Queue<Integer> freeIndexes = new PriorityQueue<>();
     private int nextIndex;
     private Integer lockedGameIndex;
+    private final Map<Integer, CompletableFuture<ModuleUnloadResult>> stopping = new HashMap<>();
+    private final PlayerMembership membership = new PlayerMembership(this);
 
     public ModuleService(Donutgame plugin) {
         this.plugin = plugin;
@@ -43,88 +40,83 @@ public class ModuleService {
         return loadModule(descriptor, config, java.util.List.of());
     }
 
-    public CompletableFuture<GameModule> loadModule(GameModuleDescriptor descriptor, YamlConfiguration config, java.util.Collection<Player> initialPlayers) throws ReflectiveOperationException {
-        int maxActiveGames = Math.max(1, plugin.getConfig().getInt("max_active_games", plugin.getConfig().getInt("max-active-games", 1)));
+    public CompletableFuture<GameModule> loadModule(GameModuleDescriptor descriptor, YamlConfiguration config, java.util.Collection<Player> initialPlayers)
+            throws ReflectiveOperationException {
+        int maxActiveGames = Math.max(1, plugin.getConfig().getInt("max_active_games", 1));
         if (activeGames.size() >= maxActiveGames) {
             throw new IllegalStateException("Cannot load another game; max_active_games is " + maxActiveGames + ".");
         }
 
+        List<Player> players = List.copyOf(initialPlayers);
         GameModule module = descriptor.createModule();
         int index = freeIndexes.isEmpty() ? nextIndex++ : freeIndexes.poll();
         activeGames.put(index, module);
 
         try {
-            MapManager mapManager = new MapManager(module, plugin.mapService(), plugin.worldService());
-            PlayerManager playerManager = new PlayerManager(module, plugin);
-            TeamManager teamManager = new TeamManager(playerManager, plugin);
-            TimeManager timeManager = new TimeManager(module, plugin);
-            UIManager uiManager = new UIManager(module);
-            BorderManager borderManager = new BorderManager(module);
-            module.initialize(plugin, descriptor, index, config, 
-                mapManager, 
-                playerManager, 
-                teamManager,
-                timeManager,
-                uiManager,
-                borderManager
-            );
-            teamManager.initialize();
+            ModuleRuntime runtime = GameModuleHandle.runtime(module);
+            runtime.initialize(plugin, descriptor, index, config);
             plugin.getLogger().info("Loading module " + descriptor.id() + " as active game " + index + ".");
-            return module.startLoadSequence(initialPlayers.size(), () -> PlayerManagerHandle.joinInitial(playerManager, initialPlayers))
-                .thenApply(ignored -> {
-                    plugin.getLogger().info("Loaded module " + descriptor.id() + " as active game " + index + ".");
-                    return module;
-                })
-                .<CompletableFuture<GameModule>>handle((loaded, throwable) -> {
-                    if (throwable == null) {
-                        return CompletableFuture.completedFuture(loaded);
+            return runtime.startLoadSequence(players.size(), () -> membership.join(module, players, false)).thenApply(ignored -> {
+                plugin.getLogger().info("Loaded module " + descriptor.id() + " as active game " + index + ".");
+                return module;
+            }).<CompletableFuture<GameModule>>handle((loaded, throwable) -> {
+                if (throwable == null) {
+                    return CompletableFuture.completedFuture(loaded);
+                }
+                plugin.getLogger().log(Level.SEVERE, "Failed to load module " + descriptor.id() + " as active game " + index + ".", throwable);
+                return cleanupFailedLoad(module, index).handle((ignored, cleanupThrowable) -> {
+                    if (cleanupThrowable != null) {
+                        plugin.getLogger().log(Level.SEVERE, "Failed to clean up module " + descriptor.id() + " after load failure.", cleanupThrowable);
                     }
-                    plugin.getLogger().log(Level.SEVERE, "Failed to load module " + descriptor.id() + " as active game " + index + ".", throwable);
-                    return cleanupFailedLoad(module, index).handle((ignored, cleanupThrowable) -> {
-                        if (cleanupThrowable != null) {
-                            plugin.getLogger().log(Level.SEVERE, "Failed to clean up module " + descriptor.id() + " after load failure.", cleanupThrowable);
-                        }
-                        throw new CompletionException(throwable);
-                    });
-                })
-                .thenCompose(future -> future);
+                    throw new CompletionException(throwable);
+                });
+            }).thenCompose(future -> future);
         } catch (RuntimeException exception) {
-            activeGames.remove(index, module);
-            freeIndexes.offer(index);
+            cleanupFailedLoad(module, index).exceptionally(cleanupError -> {
+                plugin.getLogger().log(Level.SEVERE, "Failed to clean up partially initialized game " + index, cleanupError);
+                return null;
+            });
             throw exception;
         }
     }
 
     public CompletableFuture<ModuleUnloadResult> unloadModule(int index) {
+        CompletableFuture<ModuleUnloadResult> pending = stopping.get(index);
+        if (pending != null) {
+            return pending.copy();
+        }
         GameModule module = activeGames.get(index);
         if (module == null) {
             return CompletableFuture.completedFuture(ModuleUnloadResult.missing());
         }
-
-        if (module.lifecycleState() == ModuleLifecycleState.UNLOADING) {
-            return module.shutdown().thenApply(ignored -> ModuleUnloadResult.unloaded(false));
+        CompletableFuture<ModuleUnloadResult> result = new CompletableFuture<>();
+        stopping.put(index, result);
+        if (java.util.Objects.equals(lockedGameIndex, index)) {
+            lockedGameIndex = null;
         }
-        boolean[] hadErrors = new boolean[1];
+        Throwable hookFailure = null;
         try {
             module.onUnload();
-        } catch (Throwable throwable) {
-            hadErrors[0] = true;
-            plugin.getLogger().log(Level.SEVERE, "Module " + module.id() + " threw during onUnload(). Continuing shutdown.", throwable);
+        } catch (Throwable failure) {
+            hookFailure = failure;
+            plugin.getLogger().log(Level.SEVERE, "Module " + module.id() + " threw during onUnload()", failure);
         }
-
-        return module.shutdown()
-            .handle((ignored, throwable) -> {
-                if (throwable != null) {
-                    hadErrors[0] = true;
-                    plugin.getLogger().log(Level.SEVERE, "Module " + module.id() + " had errors during shutdown. Removing it from active games anyway.", throwable);
-                }
-                releaseModule(index, module);
-                return ModuleUnloadResult.unloaded(hadErrors[0]);
-            });
+        boolean hookFailed = hookFailure != null;
+        GameModuleHandle.runtime(module).shutdown().whenComplete((ignored, failure) -> {
+            stopping.remove(index);
+            if (failure != null) {
+                plugin.getLogger().log(Level.SEVERE, "Failed to shut down game " + index + "; it remains registered for cleanup", failure);
+                result.completeExceptionally(failure);
+                return;
+            }
+            releaseModule(index, module);
+            result.complete(ModuleUnloadResult.unloaded(hookFailed));
+        });
+        return result.copy();
     }
 
     public Map<Integer, GameModule> activeGames() {
-        return Collections.unmodifiableMap(activeGames);
+        return Map.copyOf(activeGames);
     }
 
     public Donutgame plugin() {
@@ -145,7 +137,7 @@ public class ModuleService {
 
     public CompletableFuture<Integer> lockGame(int index) {
         GameModule game = activeGames.get(index);
-        if (game == null) {
+        if (game == null || stopping.containsKey(index) || !game.acceptsLiveOperations()) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("No active game exists at index " + index + "."));
         }
         lockedGameIndex = index;
@@ -158,68 +150,45 @@ public class ModuleService {
     }
 
     public GameModule getGameOfPlayer(Player player) {
-        if (player == null) {
-            return null;
-        }
-        for (GameModule game : activeGames.values()) {
-            if (PlayerManagerHandle.owns(game.playerManager(), player)) {
-                return game;
-            }
-        }
-        return null;
+        return membership.currentGame(player);
     }
 
     public GameModule getOfflineGameOfPlayer(java.util.UUID uuid) {
-        if (uuid == null) {
-            return null;
+        return membership.registeredGame(uuid);
+    }
+
+    public void rememberPlayer(GameModule game, java.util.UUID id) {
+        membership.remember(game, id);
+    }
+
+    public void forgetPlayer(GameModule game, java.util.UUID id) {
+        membership.forget(game, id);
+    }
+
+    public CompletableFuture<Integer> joinGame(int index, java.util.Collection<Player> players) {
+        GameModule game = activeGames.get(index);
+        if (game == null || stopping.containsKey(index) || !game.acceptsLiveOperations()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("No active game exists at index " + index));
         }
-        for (GameModule game : activeGames.values()) {
-            if (game.playerManager().ownsOffline(uuid)) {
-                return game;
-            }
-        }
-        return null;
+        List<Player> snapshot = List.copyOf(players);
+        return game.mapManager().whenReady().thenCompose(ignored -> membership.join(game, snapshot, true));
     }
 
     public CompletableFuture<Integer> leaveGames(java.util.Collection<Player> players) {
-        CompletableFuture<Integer> total = CompletableFuture.completedFuture(0);
-        for (Player player : players) {
-            GameModule game = getGameOfPlayer(player);
-            if (game == null) {
-                continue;
-            }
-            total = total.thenCompose(count -> PlayerManagerHandle.leave(game.playerManager(), player).thenApply(left -> count + (left ? 1 : 0)));
-        }
-        return total;
+        return membership.leave(players);
     }
 
     public CompletableFuture<Boolean> joinLockedGame(Player player) {
-        GameModule lockedGame = lockedGame();
-        if (lockedGame == null) {
+        GameModule game = lockedGame();
+        if (game == null) {
             return CompletableFuture.completedFuture(false);
         }
-        CompletableFuture<Boolean> leavePrevious = CompletableFuture.completedFuture(false);
-        GameModule currentGame = getGameOfPlayer(player);
-        if (currentGame == lockedGame) {
-            return CompletableFuture.completedFuture(false);
-        }
-        if (currentGame != null && currentGame != lockedGame) {
-            leavePrevious = PlayerManagerHandle.leave(currentGame.playerManager(), player);
-        }
-        GameModule offlineGame = getOfflineGameOfPlayer(player.getUniqueId());
-        if (offlineGame != null && offlineGame != lockedGame) {
-            leavePrevious = leavePrevious.thenCompose(ignored -> PlayerManagerHandle.leave(offlineGame.playerManager(), player));
-        }
-        boolean reconnectingToLockedGame = lockedGame.playerManager().ownsOffline(player.getUniqueId());
-        return leavePrevious.thenCompose(ignored -> PlayerManagerHandle.join(lockedGame.playerManager(), player, !reconnectingToLockedGame));
+        return joinGame(game.index(), List.of(player)).thenApply(count -> count > 0);
     }
 
     public CompletableFuture<Integer> joinLockedGame(java.util.Collection<Player> players) {
-        CompletableFuture<Integer> total = CompletableFuture.completedFuture(0);
-        for (Player player : players) {
-            total = total.thenCompose(count -> joinLockedGame(player).thenApply(joined -> count + (joined ? 1 : 0)));
-        }
-        return total;
+        GameModule game = lockedGame();
+        return game == null ? CompletableFuture.completedFuture(0) : joinGame(game.index(), players);
     }
 
     public void unloadAll() {
@@ -241,7 +210,7 @@ public class ModuleService {
     }
 
     private CompletableFuture<Void> cleanupFailedLoad(GameModule module, int index) {
-        return module.shutdown().whenComplete((ignored, throwable) -> releaseModule(index, module));
+        return GameModuleHandle.runtime(module).shutdown().thenRun(() -> releaseModule(index, module));
     }
 
     private void releaseModule(int index, GameModule module) {
@@ -251,6 +220,7 @@ public class ModuleService {
         if (lockedGameIndex != null && lockedGameIndex == index) {
             lockedGameIndex = null;
         }
+        membership.forget(module);
         freeIndexes.offer(index);
     }
 }

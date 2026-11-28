@@ -1,15 +1,10 @@
-plugins { java }
-
-dependencies {
-    compileOnly(project(":"))
-    compileOnly("io.papermc.paper:paper-api:26.2.build.127-stable")
-    testImplementation(project(":"))
-    testImplementation("io.papermc.paper:paper-api:26.2.build.127-stable")
+plugins {
+    java
 }
 
-tasks.compileJava {
-    dependsOn(":shadowJar")
-    options.compilerArgs.add("-Xlint:deprecation")
+dependencies {
+    testImplementation(project(":"))
+    testImplementation("io.papermc.paper:paper-api:${rootProject.extra["paperVersion"]}")
 }
 
 val verifySurvival by tasks.registering(JavaExec::class) {
@@ -19,6 +14,10 @@ val verifySurvival by tasks.registering(JavaExec::class) {
     mainClass.set("com.donutsforlife11.zombiesurvival.SurvivalBalanceChecks")
 }
 
-tasks.check { dependsOn(verifySurvival) }
-tasks.test { failOnNoDiscoveredTests.set(false) }
+tasks.check {
+    dependsOn(verifySurvival)
+}
+tasks.test {
+    failOnNoDiscoveredTests.set(false)
+}
 

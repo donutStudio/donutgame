@@ -14,14 +14,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 
-/**
- * Runtime-only spectator state.
- *
- * This class deliberately does not persist logical spectator state. The
- * GamePlayer instance is the sole authority for whether the player is currently
- * spectating; this object only projects that in-memory state onto an attached
- * Bukkit Player while the player is online.
- */
+// project GamePlayer's in-memory spectator state without persisting it
 final class SpectatorSession {
     private static final int MENU_SLOT = 0;
 
@@ -46,12 +39,7 @@ final class SpectatorSession {
         detach(player);
     }
 
-    /**
-     * Removes spectator-only visibility/list presentation from an attached
-     * Bukkit player without changing the logical spectator session. This is
-     * used on disconnect while GamePlayer restores the normal Bukkit
-     * projection without clearing the in-memory spectator session.
-     */
+    // remove the physical overlay on disconnect while retaining the logical spectator session
     void detach(Player player) {
         if (player == null) {
             return;
@@ -64,9 +52,9 @@ final class SpectatorSession {
         if (closed || player == null || !owner.isOnline() || !owner.uuid().equals(player.getUniqueId())) {
             return;
         }
-        // Spectator restrictions are authoritative in memory and enforced by
-        // SpectatorGuardEvents/SpectatorService. Do not set Bukkit invulnerability,
-        // invisibility, pickup, or game-mode flags that can be serialized to player.dat.
+        // spectator restrictions are authoritative in memory and enforced by
+        // SpectatorGuardEvents and SpectatorService enforce them without Bukkit invulnerability,
+        // invisibility, pickup, or game-mode flags that can be serialized to player.dat
         player.setAllowFlight(true);
         player.setFlying(true);
         player.setFallDistance(0.0f);
@@ -93,9 +81,7 @@ final class SpectatorSession {
     private static ItemStack menuItem() {
         ItemStack item = new ItemStack(Material.COMPASS);
         item.setData(DataComponentTypes.ITEM_NAME, Component.text("Spectator Menu", NamedTextColor.AQUA));
-        item.editPersistentDataContainer(pdc ->
-            pdc.set(GameItemComponents.SPECTATOR_MENU.key(), GameItemComponents.SPECTATOR_MENU.type(), "menu")
-        );
+        item.editPersistentDataContainer(pdc -> pdc.set(GameItemComponents.SPECTATOR_MENU.key(), GameItemComponents.SPECTATOR_MENU.type(), "menu"));
         return item;
     }
 }

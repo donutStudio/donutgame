@@ -19,15 +19,13 @@ import com.donutsforlife11.donutgame.internal.file.ModuleFiles;
 import com.donutsforlife11.donutgame.api.item.GameItem;
 import com.donutsforlife11.donutgame.api.item.GameItems;
 import com.donutsforlife11.donutgame.api.item.GameLootTable;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
 import io.papermc.paper.registry.tag.Tag;
 
-/**
- * Shared implementation behind the build-time generated {@code GameData} API.
- */
+// shared implementation behind the build-time generated GameData API
 public abstract class GameDataBase {
     private final GameModule module;
     private final Path moduleDirectory;
@@ -45,15 +43,12 @@ public abstract class GameDataBase {
         return ownedKey(key);
     }
 
-    /**
-     * Read any file under {@code data/<module id>/} in this module directory.
-     * The returned resource is read-only.
-     */
+    // read any file under data/<module id>/ in this module directory The returned resource is read-only
     public final GameDataResource resource(String relativePath) {
         return new GameDataResource(moduleDirectory, namespace(), relativePath);
     }
 
-    /** Reads an editable YAML file from the game's directory, without jar fallbacks. */
+    // reads an editable YAML file from the game's directory, without jar fallbacks
     public final YamlConfiguration config(String relativePath) {
         YamlConfiguration config = new YamlConfiguration();
         try {
@@ -86,17 +81,18 @@ public abstract class GameDataBase {
         return GameItems.item(shorthand);
     }
 
-    /** Resolve a block id or #block tag into immutable module-facing block types. */
+    // resolve a block id or #block tag into immutable module-facing block types
     public final java.util.List<com.donutsforlife11.donutgame.api.object.GameBlockType> blockTypes(String id) {
         if (id.startsWith("#")) {
             var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK);
-            return registry.getTagValues(io.papermc.paper.registry.tag.TagKey.create(RegistryKey.BLOCK,
-                net.kyori.adventure.key.Key.key(id.substring(1)))).stream()
-                .map(block -> com.donutsforlife11.donutgame.api.object.GameBlockType.of(
-                    org.bukkit.Material.matchMaterial(block.key().asString()))).toList();
+            return registry.getTagValues(io.papermc.paper.registry.tag.TagKey.create(RegistryKey.BLOCK, net.kyori.adventure.key.Key.key(id.substring(1))))
+                    .stream().map(block -> com.donutsforlife11.donutgame.api.object.GameBlockType.of(org.bukkit.Material.matchMaterial(block.key().asString())))
+                    .toList();
         }
         var material = org.bukkit.Material.matchMaterial(id);
-        if (material == null || !material.isBlock()) throw new IllegalArgumentException("Invalid block id: " + id);
+        if (material == null || !material.isBlock()) {
+            throw new IllegalArgumentException("Invalid block id: " + id);
+        }
         return java.util.List.of(com.donutsforlife11.donutgame.api.object.GameBlockType.of(material));
     }
 
@@ -154,9 +150,7 @@ public abstract class GameDataBase {
     protected final NamespacedKey ownedKey(NamespacedKey key) {
         Objects.requireNonNull(key, "key");
         if (!namespace().equals(key.getNamespace())) {
-            throw new IllegalArgumentException(
-                "Module '" + namespace() + "' may only access its own data namespace; got '" + key + "'."
-            );
+            throw new IllegalArgumentException("Module '" + namespace() + "' may only access its own data namespace; got '" + key + "'.");
         }
         return key;
     }
@@ -181,9 +175,7 @@ public abstract class GameDataBase {
             return registry.getTag(registryKey.tagKey(owned.toString()));
         } catch (NoSuchElementException | UnsupportedOperationException exception) {
             throw new IllegalArgumentException(
-                "Module data tag '" + owned + "' is present in the module directory but is not loaded in registry '" + registryPath + "'.",
-                exception
-            );
+                    "Module data tag '" + owned + "' is present in the module directory but is not loaded in registry '" + registryPath + "'.", exception);
         }
     }
 
@@ -193,16 +185,12 @@ public abstract class GameDataBase {
 
     private void requireResource(GameDataResource resource, String type, NamespacedKey key) {
         if (!resource.exists()) {
-            throw new IllegalArgumentException(
-                "Module '" + namespace() + "' does not own " + type + " '" + key + "' (expected " + resource.path() + ")."
-            );
+            throw new IllegalArgumentException("Module '" + namespace() + "' does not own " + type + " '" + key + "' (expected " + resource.path() + ").");
         }
     }
 
     private IllegalArgumentException missingLoaded(String type, NamespacedKey key) {
-        return new IllegalArgumentException(
-            "Module " + type + " '" + key + "' exists in the module directory but is not loaded by the server. "
-                + "Reload Donutgame/server data after changing module datapack files."
-        );
+        return new IllegalArgumentException("Module " + type + " '" + key + "' exists in the module directory but is not loaded by the server. "
+                + "Reload Donutgame/server data after changing module datapack files.");
     }
 }

@@ -6,7 +6,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/** One lazy connection per active module. SQLite coordinates modules sharing the same game id. */
+// one lazy connection per active module SQLite coordinates modules sharing the same game id
 public final class StorageDatabase implements AutoCloseable {
     private final Path file;
     private Connection connection;
@@ -19,7 +19,9 @@ public final class StorageDatabase implements AutoCloseable {
     public synchronized String get(String scope, String key) {
         try {
             Connection db = connection(false);
-            if (db == null) return null;
+            if (db == null) {
+                return null;
+            }
             try (var query = db.prepareStatement("SELECT value FROM storage WHERE scope=? AND key=?")) {
                 query.setString(1, scope);
                 query.setString(2, key);
@@ -38,9 +40,9 @@ public final class StorageDatabase implements AutoCloseable {
             return;
         }
         try (var query = connection(true).prepareStatement("""
-            INSERT INTO storage(scope,key,value) VALUES(?,?,?)
-            ON CONFLICT(scope,key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value
-            """)) {
+                INSERT INTO storage(scope,key,value) VALUES(?,?,?)
+                ON CONFLICT(scope,key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value
+                """)) {
             query.setString(1, scope);
             query.setString(2, key);
             query.setString(3, value);
@@ -53,7 +55,9 @@ public final class StorageDatabase implements AutoCloseable {
     public synchronized boolean remove(String scope, String key) {
         try {
             Connection db = connection(false);
-            if (db == null) return false;
+            if (db == null) {
+                return false;
+            }
             try (var query = db.prepareStatement("DELETE FROM storage WHERE scope=? AND key=?")) {
                 query.setString(1, scope);
                 query.setString(2, key);
@@ -67,7 +71,9 @@ public final class StorageDatabase implements AutoCloseable {
     public synchronized void clear(String scope) {
         try {
             Connection db = connection(false);
-            if (db == null) return;
+            if (db == null) {
+                return;
+            }
             try (var query = db.prepareStatement("DELETE FROM storage WHERE scope=?")) {
                 query.setString(1, scope);
                 query.executeUpdate();
@@ -78,9 +84,15 @@ public final class StorageDatabase implements AutoCloseable {
     }
 
     private Connection connection(boolean create) throws SQLException {
-        if (closed) throw new IllegalStateException("Game storage is closed.");
-        if (connection != null) return connection;
-        if (!create && !Files.exists(file)) return null;
+        if (closed) {
+            throw new IllegalStateException("Game storage is closed.");
+        }
+        if (connection != null) {
+            return connection;
+        }
+        if (!create && !Files.exists(file)) {
+            return null;
+        }
         Connection opened = null;
         try {
             Files.createDirectories(file.getParent());
@@ -89,12 +101,15 @@ public final class StorageDatabase implements AutoCloseable {
             try (var statement = opened.createStatement()) {
                 statement.execute("PRAGMA busy_timeout=5000");
                 statement.execute("PRAGMA auto_vacuum=FULL");
-                statement.execute("CREATE TABLE IF NOT EXISTS storage (scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(scope,key)) WITHOUT ROWID");
+                statement.execute(
+                        "CREATE TABLE IF NOT EXISTS storage (scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(scope,key)) WITHOUT ROWID");
             }
             connection = opened;
             return opened;
         } catch (Exception exception) {
-            if (opened != null) opened.close();
+            if (opened != null) {
+                opened.close();
+            }
             throw new SQLException("Could not open game database " + file, exception);
         }
     }
@@ -103,7 +118,9 @@ public final class StorageDatabase implements AutoCloseable {
     public synchronized void close() {
         closed = true;
         try {
-            if (connection != null) connection.close();
+            if (connection != null) {
+                connection.close();
+            }
         } catch (SQLException exception) {
             throw failure(exception);
         } finally {

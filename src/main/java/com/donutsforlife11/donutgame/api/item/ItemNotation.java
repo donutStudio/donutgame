@@ -16,8 +16,8 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 final class ItemNotation {
-    private static final Pattern CUSTOM_DATA_ENTRY_PATTERN =
-        Pattern.compile("\"?([A-Za-z0-9_.-]+:[A-Za-z0-9_./-]+)\"?\\s*:\\s*(true|false|-?\\d+[bB]?)(?=\\s*(?:,|$))");
+    private static final Pattern CUSTOM_DATA_ENTRY_PATTERN = Pattern
+            .compile("\"?([A-Za-z0-9_.-]+:[A-Za-z0-9_./-]+)\"?\\s*:\\s*(true|false|-?\\d+[bB]?)(?=\\s*(?:,|$))");
     private static final NamespacedKey TEMPORARY_LOOT_TABLE_KEY = new NamespacedKey("donutgame", "temporary_loot_pool");
 
     private ItemNotation() {
@@ -80,10 +80,7 @@ final class ItemNotation {
         if (amountStart < 0) {
             return new ParsedItem(trimmed, 1);
         }
-        return new ParsedItem(
-            trimmed.substring(0, amountStart).trim(),
-            Integer.parseInt(trimmed.substring(amountStart).trim())
-        );
+        return new ParsedItem(trimmed.substring(0, amountStart).trim(), Integer.parseInt(trimmed.substring(amountStart).trim()));
     }
 
     private static int trailingAmountStart(String input) {
@@ -156,10 +153,7 @@ final class ItemNotation {
 
     private record TemporaryLootTable(List<ItemStack> items) implements LootTable {
         private TemporaryLootTable {
-            items = items.stream()
-                .filter(item -> item != null && !item.getType().isAir())
-                .map(ItemStack::clone)
-                .toList();
+            items = items.stream().filter(item -> item != null && !item.getType().isAir()).map(ItemStack::clone).toList();
         }
 
         @Override

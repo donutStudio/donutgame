@@ -13,7 +13,7 @@ import com.donutsforlife11.donutgame.api.map.GameLocationHandle;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.donutgame.api.player.GamePlayerHandle;
 import com.donutsforlife11.donutgame.api.ui.title.TitlePacketTracker;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 import net.kyori.adventure.text.Component;
@@ -101,9 +101,7 @@ public class UIManager {
 
     public void gameMessage(Collection<GamePlayer> gamePlayers, Component message) {
         Component body = component(message).decorationIfAbsent(TextDecoration.BOLD, TextDecoration.State.FALSE);
-        chat(gamePlayers, Component.empty()
-            .append(Component.text("Game > ", NamedTextColor.GREEN, TextDecoration.BOLD))
-            .append(body));
+        chat(gamePlayers, Component.empty().append(Component.text("Game > ", NamedTextColor.GREEN, TextDecoration.BOLD)).append(body));
     }
 
     public void playSound(GamePlayer gamePlayer, GameSound sound) {

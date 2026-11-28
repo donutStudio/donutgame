@@ -1,6 +1,10 @@
 // reject: method plugin()
 package fixture;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 class PluginEscape extends GameModule {
-    Object raw() { return plugin().getServer(); }
+    Object raw() {
+        return plugin().getServer();
+    }
 }

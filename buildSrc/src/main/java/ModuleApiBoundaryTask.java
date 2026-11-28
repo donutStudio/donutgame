@@ -36,58 +36,47 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.TaskAction;
 
-/** Uses javac attribution so aliases, inferred results and generic arguments are checked in context. */
+// uses javac attribution so aliases, inferred results and generic arguments are checked in context
 public abstract class ModuleApiBoundaryTask extends DefaultTask {
     private static final String FRAMEWORK = "com.donutsforlife11.donutgame";
     private static final String API = FRAMEWORK + ".api.";
-    private static final String GAME_MODULE = FRAMEWORK + ".internal.game.GameModule";
     private static final String GAME_EVENT = API + "event.GameEvent";
     private static final String PREFIX = "Module API forbids ";
 
-    // Exact policies for Paper types used as detached data, plus nested types of these values.
-    private static final Set<String> VALUES = Set.of(
-        "org.bukkit.Color", "org.bukkit.Difficulty", "org.bukkit.GameMode", "org.bukkit.GameRule", "org.bukkit.TreeType", "org.bukkit.Tag",
-        "org.bukkit.Keyed", "org.bukkit.Material", "org.bukkit.NamespacedKey", "org.bukkit.Particle",
-        "org.bukkit.scoreboard.Team.OptionStatus", "org.bukkit.Sound", "org.bukkit.SoundCategory", "org.bukkit.Axis", "org.bukkit.DyeColor",
-        "org.bukkit.WeatherType", "org.bukkit.attribute.Attribute", "org.bukkit.attribute.AttributeModifier",
-        "org.bukkit.block.BlockFace", "org.bukkit.block.data.BlockData", "org.bukkit.damage.DamageType",
-        "org.bukkit.configuration.ConfigurationSection", "org.bukkit.configuration.MemorySection",
-        "org.bukkit.configuration.MemoryConfiguration", "org.bukkit.configuration.file.FileConfiguration",
-        "org.bukkit.configuration.file.YamlConfiguration", "org.bukkit.enchantments.Enchantment",
-        "org.bukkit.entity.EntityType", "org.bukkit.entity.Pose", "org.bukkit.event.EventPriority",
-        "org.bukkit.inventory.EquipmentSlot", "org.bukkit.inventory.EquipmentSlotGroup",
-        "org.bukkit.inventory.ItemStack", "org.bukkit.inventory.meta.ItemMeta", "org.bukkit.inventory.meta.Damageable", "org.bukkit.inventory.meta.SkullMeta",
-        "org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason",
-        "org.bukkit.potion.PotionEffect", "org.bukkit.potion.PotionEffectType", "org.bukkit.util.Vector",
-        "org.bukkit.util.BlockVector", "org.bukkit.util.BoundingBox",
-        "com.destroystokyo.paper.profile.PlayerProfile", "com.destroystokyo.paper.profile.ProfileProperty",
-        "io.papermc.paper.datacomponent.DataComponentType", "io.papermc.paper.datacomponent.DataComponentTypes",
-        "io.papermc.paper.datacomponent.DataComponentBuilder",
-        "io.papermc.paper.datacomponent.item.ResolvableProfile",
-        "io.papermc.paper.datacomponent.item.DyedItemColor"
-    );
+    // exact policies for Paper types used as detached data, plus nested types of these values
+    private static final Set<String> VALUES = Set.of("org.bukkit.Color", "org.bukkit.Difficulty", "org.bukkit.GameMode", "org.bukkit.GameRule",
+            "org.bukkit.TreeType", "org.bukkit.Tag", "org.bukkit.Keyed", "org.bukkit.Material", "org.bukkit.NamespacedKey", "org.bukkit.Particle",
+            "org.bukkit.scoreboard.Team.OptionStatus", "org.bukkit.Sound", "org.bukkit.SoundCategory", "org.bukkit.Axis", "org.bukkit.DyeColor",
+            "org.bukkit.WeatherType", "org.bukkit.attribute.Attribute", "org.bukkit.attribute.AttributeModifier", "org.bukkit.block.BlockFace",
+            "org.bukkit.block.data.BlockData", "org.bukkit.damage.DamageType", "org.bukkit.configuration.ConfigurationSection",
+            "org.bukkit.configuration.MemorySection", "org.bukkit.configuration.MemoryConfiguration", "org.bukkit.configuration.file.FileConfiguration",
+            "org.bukkit.configuration.file.YamlConfiguration", "org.bukkit.enchantments.Enchantment", "org.bukkit.entity.EntityType", "org.bukkit.entity.Pose",
+            "org.bukkit.event.EventPriority", "org.bukkit.inventory.EquipmentSlot", "org.bukkit.inventory.EquipmentSlotGroup", "org.bukkit.inventory.ItemStack",
+            "org.bukkit.inventory.meta.ItemMeta", "org.bukkit.inventory.meta.Damageable", "org.bukkit.inventory.meta.SkullMeta",
+            "org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason", "org.bukkit.potion.PotionEffect", "org.bukkit.potion.PotionEffectType",
+            "org.bukkit.util.Vector", "org.bukkit.util.BlockVector", "org.bukkit.util.BoundingBox", "com.destroystokyo.paper.profile.PlayerProfile",
+            "com.destroystokyo.paper.profile.ProfileProperty", "io.papermc.paper.datacomponent.DataComponentType",
+            "io.papermc.paper.datacomponent.DataComponentTypes", "io.papermc.paper.datacomponent.DataComponentBuilder",
+            "io.papermc.paper.datacomponent.item.ResolvableProfile", "io.papermc.paper.datacomponent.item.DyedItemColor");
 
-    private static final Set<String> INTERNAL_API = Set.of(
-        API + "event.GameEventRegistrar", API + "entity.npc.GameNpcService",
-        API + "item.ItemNotation", API + "player.PlayerAttributeDefaults",
-        API + "ui.title.TitlePacketTracker"
-    );
+    private static final Set<String> INTERNAL_API = Set.of(API + "event.GameEventRegistrar", API + "entity.npc.GameNpcService", API + "item.ItemNotation",
+            API + "player.PlayerAttributeDefaults", API + "ui.title.TitlePacketTracker");
 
-    private static final Set<String> FRAMEWORK_CONSTRUCTORS = Set.of(
-        GAME_EVENT, API + "event.GamePlayerLateJoinEvent", API + "entity.GameEntity",
-        API + "entity.npc.GameNpc", API + "item.GameLootTable", API + "map.GameWorld", API + "map.MapManager",
-        API + "player.PlayerManager", API + "team.TeamManager", API + "ui.UIManager",
-        API + "time.TimeManager", API + "border.BorderManager", API + "data.GameData", API + "data.GameDataBase",
-        API + "storage.GameStorage"
-    );
+    private static final Set<String> FRAMEWORK_CONSTRUCTORS = Set.of(GAME_EVENT, API + "event.GamePlayerLateJoinEvent", API + "entity.GameEntity",
+            API + "entity.npc.GameNpc", API + "item.GameLootTable", API + "map.GameWorld", API + "map.MapManager", API + "player.PlayerManager",
+            API + "team.TeamManager", API + "ui.UIManager", API + "time.TimeManager", API + "border.BorderManager", API + "data.GameData",
+            API + "data.GameDataBase", API + "storage.GameStorage");
 
-    @InputFiles @PathSensitive(PathSensitivity.RELATIVE)
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getSources();
 
     @Classpath
     public abstract ConfigurableFileCollection getClasspath();
 
-    @InputDirectory @Optional @PathSensitive(PathSensitivity.RELATIVE)
+    @InputDirectory
+    @Optional
+    @PathSensitive(PathSensitivity.RELATIVE)
     public abstract DirectoryProperty getFixtures();
 
     @TaskAction
@@ -102,7 +91,7 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
                 String directive = Files.readAllLines(fixture.toPath(), StandardCharsets.UTF_8).getFirst();
                 List<String> diagnostics = analyze(List.of(fixture));
                 if (directive.equals("// allow") ? !diagnostics.isEmpty()
-                    : diagnostics.stream().noneMatch(d -> d.contains(directive.substring("// reject: ".length())))) {
+                        : diagnostics.stream().noneMatch(d -> d.contains(directive.substring("// reject: ".length())))) {
                     throw new GradleException(fixture.getName() + ": expected " + directive + ", got " + diagnostics);
                 }
             }
@@ -127,8 +116,7 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
         var errors = new ArrayList<String>();
         try (var files = compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
             JavacTask task = (JavacTask) compiler.getTask(null, files, diagnostics,
-                List.of("--release", "25", "-proc:none", "-classpath", getClasspath().getAsPath()), null,
-                files.getJavaFileObjectsFromFiles(sources));
+                    List.of("--release", "25", "-proc:none", "-classpath", getClasspath().getAsPath()), null, files.getJavaFileObjectsFromFiles(sources));
             var units = task.parse();
             task.analyze();
             var trees = Trees.instance(task);
@@ -188,10 +176,11 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
             if (node != null && getCurrentPath() != null) {
                 TreePath path = new TreePath(getCurrentPath(), node);
                 switch (node.getKind()) {
-                    case IDENTIFIER, MEMBER_SELECT, METHOD_INVOCATION, MEMBER_REFERENCE, NEW_CLASS,
-                        TYPE_CAST, PARAMETERIZED_TYPE, ARRAY_TYPE, VARIABLE, LAMBDA_EXPRESSION,
-                        CONDITIONAL_EXPRESSION, ARRAY_ACCESS, NEW_ARRAY, ASSIGNMENT, INSTANCE_OF -> inspect(path);
-                    default -> { }
+                case IDENTIFIER, MEMBER_SELECT, METHOD_INVOCATION, MEMBER_REFERENCE, NEW_CLASS, TYPE_CAST, PARAMETERIZED_TYPE, ARRAY_TYPE, VARIABLE,
+                        LAMBDA_EXPRESSION, CONDITIONAL_EXPRESSION, ARRAY_ACCESS, NEW_ARRAY, ASSIGNMENT, INSTANCE_OF ->
+                    inspect(path);
+                default -> {
+                }
                 }
             }
             return super.scan(node, ignored);
@@ -201,14 +190,13 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
             Tree leaf = path.getLeaf();
             Element element = trees.getElement(path);
             boolean eventToken = isEvent(trees.getTypeMirror(path)) && isEventToken(path);
-            if (element != null && (element.getKind() == ElementKind.METHOD || element.getKind() == ElementKind.CONSTRUCTOR
-                    || element.getKind().isField()) && element.getEnclosingElement() instanceof TypeElement owner
-                    && !owner.getQualifiedName().toString().isEmpty()) {
+            if (element != null && (element.getKind() == ElementKind.METHOD || element.getKind() == ElementKind.CONSTRUCTOR || element.getKind().isField())
+                    && element.getEnclosingElement() instanceof TypeElement owner && !owner.getQualifiedName().toString().isEmpty()) {
                 String name = owner.getQualifiedName().toString();
                 if (element.getKind() == ElementKind.CONSTRUCTOR && FRAMEWORK_CONSTRUCTORS.contains(name)) {
                     report(leaf, "constructing " + name);
                 }
-                // A class literal is a token. No raw event field or method is allowed.
+                // a class literal is a token No raw event field or method is allowed
                 if (!(leaf instanceof MemberSelectTree select && select.getIdentifier().contentEquals("class"))) {
                     check(task.getTypes().erasure(owner.asType()), leaf, false, new HashSet<>());
                 }
@@ -233,7 +221,7 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
 
         private boolean isEvent(TypeMirror type) {
             return type != null && type.getKind() == TypeKind.DECLARED && event != null
-                && task.getTypes().isSubtype(task.getTypes().erasure(type), event.asType());
+                    && task.getTypes().isSubtype(task.getTypes().erasure(type), event.asType());
         }
 
         private void check(TypeMirror type, Tree site, boolean eventToken, Set<TypeMirror> visited) {
@@ -241,42 +229,43 @@ public abstract class ModuleApiBoundaryTask extends DefaultTask {
                 return;
             }
             switch (type) {
-                case DeclaredType declared -> {
-                    String name = ((TypeElement) declared.asElement()).getQualifiedName().toString();
-                    if (isEvent(type)) {
-                        if (!eventToken) {
-                            report(site, name + " except as a GameEvent type token");
-                        }
-                    } else if (isForbidden(name)) {
-                        report(site, name);
+            case DeclaredType declared -> {
+                String name = ((TypeElement) declared.asElement()).getQualifiedName().toString();
+                if (isEvent(type)) {
+                    if (!eventToken) {
+                        report(site, name + " except as a GameEvent type token");
                     }
-                    boolean tokenContainer = name.equals(GAME_EVENT) || name.equals("java.lang.Class");
-                    for (TypeMirror arg : declared.getTypeArguments()) {
-                        check(arg, site, tokenContainer, visited);
-                    }
+                } else if (isForbidden(name)) {
+                    report(site, name);
                 }
-                case ArrayType array -> check(array.getComponentType(), site, false, visited);
-                case WildcardType wildcard -> {
-                    check(wildcard.getExtendsBound(), site, eventToken, visited);
-                    check(wildcard.getSuperBound(), site, false, visited);
+                boolean tokenContainer = name.equals(GAME_EVENT) || name.equals("java.lang.Class");
+                for (TypeMirror arg : declared.getTypeArguments()) {
+                    check(arg, site, tokenContainer, visited);
                 }
-                case TypeVariable var -> check(var.getUpperBound(), site, eventToken, visited);
-                case IntersectionType intersection -> intersection.getBounds().forEach(bound -> check(bound, site, eventToken, visited));
-                case ExecutableType executable -> {
-                    check(executable.getReturnType(), site, false, visited);
-                    executable.getParameterTypes().forEach(argument -> check(argument, site, false, visited));
-                }
-                default -> { }
+            }
+            case ArrayType array -> check(array.getComponentType(), site, false, visited);
+            case WildcardType wildcard -> {
+                check(wildcard.getExtendsBound(), site, eventToken, visited);
+                check(wildcard.getSuperBound(), site, false, visited);
+            }
+            case TypeVariable var -> check(var.getUpperBound(), site, eventToken, visited);
+            case IntersectionType intersection -> intersection.getBounds().forEach(bound -> check(bound, site, eventToken, visited));
+            case ExecutableType executable -> {
+                check(executable.getReturnType(), site, false, visited);
+                executable.getParameterTypes().forEach(argument -> check(argument, site, false, visited));
+            }
+            default -> {
+            }
             }
         }
 
         private static boolean isForbidden(String name) {
             if (name.startsWith(FRAMEWORK + ".")) {
                 String simple = name.substring(name.lastIndexOf('.') + 1);
-                return !name.equals(GAME_MODULE) && (!name.startsWith(API) || simple.endsWith("Handle") || INTERNAL_API.contains(name));
+                return !name.startsWith(API) || simple.endsWith("Handle") || INTERNAL_API.contains(name);
             }
             if (name.startsWith("org.bukkit.") || name.startsWith("io.papermc.") || name.startsWith("com.destroystokyo.paper.")
-                || name.startsWith("net.minecraft.") || name.startsWith("org.spigotmc.")) {
+                    || name.startsWith("net.minecraft.") || name.startsWith("org.spigotmc.")) {
                 return VALUES.stream().noneMatch(value -> name.equals(value) || name.startsWith(value + "."));
             }
             return false;

@@ -34,12 +34,9 @@ final class SpectatorProjection {
 
         boolean effectiveAllowFlight = playingState.allowsFlight();
 
-        return !player.isInvulnerable()
-            && player.isInvisible() == playingState.invisible
-            && player.getGameMode() == playingMode(playingState)
-            && player.getCanPickupItems() == playingState.canPickupItems
-            && player.getAllowFlight() == effectiveAllowFlight
-            && player.isFlying() == (effectiveAllowFlight && playingState.flying);
+        return !player.isInvulnerable() && player.isInvisible() == playingState.invisible && player.getGameMode() == playingMode(playingState)
+                && player.getCanPickupItems() == playingState.canPickupItems && player.getAllowFlight() == effectiveAllowFlight
+                && player.isFlying() == (effectiveAllowFlight && playingState.flying);
     }
 
     static String describeMismatch(Player player, PlayerSnapshot playingState) {
@@ -63,28 +60,17 @@ final class SpectatorProjection {
         if (player == null) {
             return "offline";
         }
-        return "gameMode=" + player.getGameMode()
-            + ", invulnerable=" + player.isInvulnerable()
-            + ", invisible=" + player.isInvisible()
-            + ", canPickupItems=" + player.getCanPickupItems()
-            + ", allowFlight=" + player.getAllowFlight()
-            + ", flying=" + player.isFlying()
-            + ", invisibilityEffect=" + player.hasPotionEffect(PotionEffectType.INVISIBILITY)
-            + ", noDamageTicks=" + player.getNoDamageTicks()
-            + ", dead=" + player.isDead();
+        return "gameMode=" + player.getGameMode() + ", invulnerable=" + player.isInvulnerable() + ", invisible=" + player.isInvisible() + ", canPickupItems="
+                + player.getCanPickupItems() + ", allowFlight=" + player.getAllowFlight() + ", flying=" + player.isFlying() + ", invisibilityEffect="
+                + player.hasPotionEffect(PotionEffectType.INVISIBILITY) + ", noDamageTicks=" + player.getNoDamageTicks() + ", dead=" + player.isDead();
     }
 
     static String describeExpected(PlayerSnapshot playingState) {
         boolean expectedAllowFlight = playingState.allowsFlight();
-        boolean expectedInvisibilityEffect = playingState.effects.stream()
-            .anyMatch(effect -> effect.getType().equals(PotionEffectType.INVISIBILITY));
-        return "gameMode=" + playingMode(playingState)
-            + ", invulnerable=false, sessionProtection=" + playingState.invulnerable
-            + ", invisible=" + playingState.invisible
-            + ", canPickupItems=" + playingState.canPickupItems
-            + ", allowFlight=" + expectedAllowFlight
-            + ", flying=" + (expectedAllowFlight && playingState.flying)
-            + ", invisibilityEffect=" + expectedInvisibilityEffect;
+        boolean expectedInvisibilityEffect = playingState.effects.stream().anyMatch(effect -> effect.getType().equals(PotionEffectType.INVISIBILITY));
+        return "gameMode=" + playingMode(playingState) + ", invulnerable=false, sessionProtection=" + playingState.invulnerable + ", invisible="
+                + playingState.invisible + ", canPickupItems=" + playingState.canPickupItems + ", allowFlight=" + expectedAllowFlight + ", flying="
+                + (expectedAllowFlight && playingState.flying) + ", invisibilityEffect=" + expectedInvisibilityEffect;
     }
 
     private static GameMode playingMode(PlayerSnapshot playingState) {

@@ -24,18 +24,14 @@ public class DonutgameCommand implements PluginCommand {
 
     @Override
     public LiteralCommandNode<CommandSourceStack> node() {
-        return Commands.literal("donutgame")
-            .then(reloadCommand())
-            .build();
+        return Commands.literal("donutgame").then(reloadCommand()).build();
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> reloadCommand() {
-        return Commands.literal("reload")
-            .requires(source -> source.getSender().hasPermission(RELOAD_PERMISSION))
-            .executes(context -> {
-                reload(context.getSource().getSender());
-                return Command.SINGLE_SUCCESS;
-            });
+        return Commands.literal("reload").requires(source -> source.getSender().hasPermission(RELOAD_PERMISSION)).executes(context -> {
+            reload(context.getSource().getSender());
+            return Command.SINGLE_SUCCESS;
+        });
     }
 
     private void reload(CommandSender sender) {
@@ -45,13 +41,8 @@ public class DonutgameCommand implements PluginCommand {
         plugin.getServer().getDatapackManager().refreshPacks();
         plugin.getServer().reloadData();
         plugin.getServer().updateResources();
-        plugin.getLogger().info(
-            "Reloaded Donutgame configuration and server data with "
-                + plugin.fileService().gameModules().size()
-                + " discovered module(s) and "
-                + plugin.fileService().gameMaps().size()
-                + " discovered map(s)."
-        );
+        plugin.getLogger().info("Reloaded Donutgame configuration and server data with " + plugin.fileService().gameModules().size()
+                + " discovered module(s) and " + plugin.fileService().gameMaps().size() + " discovered map(s).");
         sender.sendMessage(Component.text("Reloaded Donutgame.", NamedTextColor.GREEN));
     }
 

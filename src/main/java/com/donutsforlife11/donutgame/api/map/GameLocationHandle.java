@@ -2,10 +2,7 @@ package com.donutsforlife11.donutgame.api.map;
 
 import org.bukkit.Location;
 
-/**
- * Internal bridge for framework code that must interoperate with Paper.
- * Game modules should pass {@link GameLocation} to scoped API methods instead.
- */
+// internal bridge for framework code that must interoperate with Paper Game modules should pass GameLocation to scoped API methods instead
 public final class GameLocationHandle {
     private GameLocationHandle() {
     }
@@ -31,6 +28,5 @@ public final class GameLocationHandle {
     public static Location toBukkit(GameLocation location, GameWorld world) {
         return world.toBukkit(location);
     }
-
 
 }

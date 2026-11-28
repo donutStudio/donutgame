@@ -14,29 +14,15 @@ final class VoidWarsSidebar {
     }
 
     void show() {
-        SidebarEntry nextEvent = SidebarEntry.time("Next Event", events::nextEventTicks)
-            .setLabel(events::nextEventLabel);
-        var sidebar = game.uiManager().newSidebar()
-            .addEntry(SidebarEntry.fraction("Round", game::round, () -> game.maxRounds))
-            .addEntry(SidebarEntry.blank())
-            .addEntry(nextEvent)
-            .addEntry(SidebarEntry.blank());
+        SidebarEntry nextEvent = SidebarEntry.time("Next Event", events::nextEventTicks).setLabel(events::nextEventLabel);
+        var sidebar = game.uiManager().newSidebar().addEntry(SidebarEntry.fraction("Round", game::round, () -> game.maxRounds)).addEntry(SidebarEntry.blank())
+                .addEntry(nextEvent).addEntry(SidebarEntry.blank());
         if (game.teamSize > 1) {
-            sidebar.addEntry(SidebarEntry.fraction(
-                "Alive Teams",
-                () -> game.teamManager().getNonSpectatorTeams().size(),
-                () -> game.teamManager().getTeams().size()
-            ));
+            sidebar.addEntry(
+                    SidebarEntry.fraction("Alive Teams", () -> game.teamManager().getNonSpectatorTeams().size(), () -> game.teamManager().getTeams().size()));
         }
-        sidebar
-            .addEntry(SidebarEntry.fraction(
-                "Alive Players",
-                () -> game.playerManager().getNonSpectators().size(),
-                () -> game.playerManager().getPlayers().size()
-            ))
-            .addEntry(SidebarEntry.blank())
-            .addEntry(SidebarEntry.integer("Kills", players::kills))
-            .setRefreshInterval(10)
-        .show();
+        sidebar.addEntry(
+                SidebarEntry.fraction("Alive Players", () -> game.playerManager().getNonSpectators().size(), () -> game.playerManager().getPlayers().size()))
+                .addEntry(SidebarEntry.blank()).addEntry(SidebarEntry.integer("Kills", players::kills)).setRefreshInterval(10).show();
     }
 }

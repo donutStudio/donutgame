@@ -21,13 +21,14 @@ import org.bukkit.plugin.EventExecutor;
 
 import com.donutsforlife11.donutgame.Donutgame;
 import com.donutsforlife11.donutgame.api.map.GameWorldHandle;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 public class GameEventRegistrar {
     private final GameModule module;
     private final Donutgame plugin;
-    private final Listener listener = new Listener() {};
+    private final Listener listener = new Listener() {
+    };
     private final Set<HandlerKey> registeredHandlers = new HashSet<>();
 
     public GameEventRegistrar(GameModule module, Donutgame plugin) {
@@ -107,81 +108,72 @@ public class GameEventRegistrar {
         if (!module.acceptsLiveOperations()) {
             return false;
         }
-        // Check subclass cases before their single-actor parent.
+        // check subclass cases before their single-actor parent
         return switch (event) {
-            case GamePlayerLeaveEvent leave -> leave.module() == module
-                && module.playerManager().getPlayer(leave.gamePlayer().uuid()) == leave.gamePlayer();
-            case GamePlayerLateJoinEvent lateJoin -> lateJoin.module() == module && ownsPlayer(lateJoin.getPlayer());
-            case org.bukkit.event.inventory.InventoryClickEvent click -> click.getWhoClicked() instanceof Player player && ownsPlayer(player);
-            case org.bukkit.event.inventory.InventoryDragEvent drag -> drag.getWhoClicked() instanceof Player player && ownsPlayer(player);
-            case org.bukkit.event.inventory.InventoryOpenEvent open -> open.getPlayer() instanceof Player player && ownsPlayer(player);
-            case org.bukkit.event.player.PlayerDropItemEvent drop -> ownsPlayer(drop.getPlayer());
-            case org.bukkit.event.player.PlayerItemConsumeEvent consume -> ownsPlayer(consume.getPlayer());
-            case org.bukkit.event.player.PlayerItemDamageEvent damage -> ownsPlayer(damage.getPlayer());
-            case org.bukkit.event.entity.FoodLevelChangeEvent food -> ownsEntity(food.getEntity());
-            case org.bukkit.event.entity.EntityCombustEvent combust -> ownsEntity(combust.getEntity());
-            case org.bukkit.event.player.PlayerPortalEvent portal -> ownsPlayer(portal.getPlayer()) && ownsLocation(portal.getFrom());
-            case org.bukkit.event.player.PlayerMoveEvent move -> ownsPlayer(move.getPlayer())
-                && owns(module, move.getFrom().getWorld()) && ownsLocation(move.getTo());
-            case org.bukkit.event.player.PlayerRespawnEvent respawn -> ownsPlayer(respawn.getPlayer())
-                && ownsLocation(respawn.getRespawnLocation());
-            case org.bukkit.event.player.PlayerInteractEntityEvent interact -> ownsPlayer(interact.getPlayer())
-                && ownsEntity(interact.getRightClicked());
-            case io.papermc.paper.event.player.PrePlayerAttackEntityEvent attack -> ownsPlayer(attack.getPlayer())
-                && ownsEntity(attack.getAttacked());
-            case org.bukkit.event.player.PlayerInteractEvent interact -> ownsPlayer(interact.getPlayer())
-                && (interact.getClickedBlock() == null || ownsBlock(interact.getClickedBlock()));
-            case org.bukkit.event.player.PlayerJoinEvent join -> ownsPlayer(join.getPlayer());
-            case org.bukkit.event.player.PlayerQuitEvent quit -> ownsPlayer(quit.getPlayer());
-            case org.bukkit.event.player.PlayerToggleSneakEvent sneak -> ownsPlayer(sneak.getPlayer());
-            case org.bukkit.event.player.PlayerBedEnterEvent bed -> ownsPlayer(bed.getPlayer()) && ownsBlock(bed.getBed());
-            case org.bukkit.event.player.PlayerBucketEvent bucket -> ownsPlayer(bucket.getPlayer()) && ownsBlock(bucket.getBlock());
-            case org.bukkit.event.world.StructureGrowEvent grow -> ownsLocation(grow.getLocation())
-                && grow.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
-            case org.bukkit.event.block.BlockFertilizeEvent fertilize -> ownsBlock(fertilize.getBlock())
-                && fertilize.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
-            case org.bukkit.event.block.BlockFromToEvent flow -> ownsBlock(flow.getBlock()) && ownsBlock(flow.getToBlock());
-            case org.bukkit.event.block.BlockPistonExtendEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
-            case org.bukkit.event.block.BlockPistonRetractEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
-            case org.bukkit.event.entity.EntityChangeBlockEvent change -> ownsEntity(change.getEntity()) && ownsBlock(change.getBlock());
-            case org.bukkit.event.entity.CreatureSpawnEvent spawn -> ownsEntity(spawn.getEntity());
-            case org.bukkit.event.block.BlockIgniteEvent ignite -> ownsBlock(ignite.getBlock())
-                && (ignite.getIgnitingEntity() == null || ownsEntity(ignite.getIgnitingEntity()))
-                && (ignite.getIgnitingBlock() == null || ownsBlock(ignite.getIgnitingBlock()));
-            case org.bukkit.event.block.BlockPlaceEvent place -> ownsPlayer(place.getPlayer())
-                && ownsBlock(place.getBlockPlaced()) && ownsBlock(place.getBlockAgainst())
-                && (!(place instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi)
-                    || multi.getReplacedBlockStates().stream().allMatch(state -> owns(module, state.getWorld())));
-            case org.bukkit.event.block.BlockBreakEvent broken -> ownsPlayer(broken.getPlayer()) && ownsBlock(broken.getBlock());
-            case org.bukkit.event.block.BlockExplodeEvent explosion -> ownsBlock(explosion.getBlock())
-                && explosion.blockList().stream().allMatch(this::ownsBlock);
-            case org.bukkit.event.entity.EntityExplodeEvent explosion -> ownsEntity(explosion.getEntity())
-                && ownsLocation(explosion.getLocation()) && explosion.blockList().stream().allMatch(this::ownsBlock);
-            // Death cleanup still runs for the owned victim. getKiller exposes only an owned player.
-            case org.bukkit.event.entity.EntityDeathEvent death -> ownsEntity(death.getEntity());
-            case org.bukkit.event.entity.EntityPickupItemEvent pickup -> ownsEntity(pickup.getEntity()) && ownsEntity(pickup.getItem());
-            case org.bukkit.event.entity.EntityTeleportEvent teleport -> ownsEntity(teleport.getEntity());
-            case com.destroystokyo.paper.event.player.PlayerPostRespawnEvent respawn -> ownsPlayer(respawn.getPlayer());
-            case org.bukkit.event.entity.EntityDamageEvent damage -> ownsEntity(damage.getEntity())
-                && ownsDamage(damage.getDamageSource())
+        case GamePlayerLeaveEvent leave -> leave.module() == module && module.playerManager().getPlayer(leave.gamePlayer().uuid()) == leave.gamePlayer();
+        case GamePlayerLateJoinEvent lateJoin -> lateJoin.module() == module && ownsPlayer(lateJoin.getPlayer());
+        case org.bukkit.event.inventory.InventoryClickEvent click -> click.getWhoClicked() instanceof Player player && ownsPlayer(player);
+        case org.bukkit.event.inventory.InventoryDragEvent drag -> drag.getWhoClicked() instanceof Player player && ownsPlayer(player);
+        case org.bukkit.event.inventory.InventoryOpenEvent open -> open.getPlayer() instanceof Player player && ownsPlayer(player);
+        case org.bukkit.event.player.PlayerDropItemEvent drop -> ownsPlayer(drop.getPlayer());
+        case org.bukkit.event.player.PlayerItemConsumeEvent consume -> ownsPlayer(consume.getPlayer());
+        case org.bukkit.event.player.PlayerItemDamageEvent damage -> ownsPlayer(damage.getPlayer());
+        case org.bukkit.event.entity.FoodLevelChangeEvent food -> ownsEntity(food.getEntity());
+        case org.bukkit.event.entity.EntityCombustEvent combust -> ownsEntity(combust.getEntity());
+        case org.bukkit.event.player.PlayerPortalEvent portal -> ownsPlayer(portal.getPlayer()) && ownsLocation(portal.getFrom());
+        case org.bukkit.event.player.PlayerMoveEvent move ->
+            ownsPlayer(move.getPlayer()) && owns(module, move.getFrom().getWorld()) && ownsLocation(move.getTo());
+        case org.bukkit.event.player.PlayerRespawnEvent respawn -> ownsPlayer(respawn.getPlayer()) && ownsLocation(respawn.getRespawnLocation());
+        case org.bukkit.event.player.PlayerInteractEntityEvent interact -> ownsPlayer(interact.getPlayer()) && ownsEntity(interact.getRightClicked());
+        case io.papermc.paper.event.player.PrePlayerAttackEntityEvent attack -> ownsPlayer(attack.getPlayer()) && ownsEntity(attack.getAttacked());
+        case org.bukkit.event.player.PlayerInteractEvent interact ->
+            ownsPlayer(interact.getPlayer()) && (interact.getClickedBlock() == null || ownsBlock(interact.getClickedBlock()));
+        case org.bukkit.event.player.PlayerJoinEvent join -> ownsPlayer(join.getPlayer());
+        case org.bukkit.event.player.PlayerQuitEvent quit -> ownsPlayer(quit.getPlayer());
+        case org.bukkit.event.player.PlayerToggleSneakEvent sneak -> ownsPlayer(sneak.getPlayer());
+        case org.bukkit.event.player.PlayerBedEnterEvent bed -> ownsPlayer(bed.getPlayer()) && ownsBlock(bed.getBed());
+        case org.bukkit.event.player.PlayerBucketEvent bucket -> ownsPlayer(bucket.getPlayer()) && ownsBlock(bucket.getBlock());
+        case org.bukkit.event.world.StructureGrowEvent grow ->
+            ownsLocation(grow.getLocation()) && grow.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
+        case org.bukkit.event.block.BlockFertilizeEvent fertilize ->
+            ownsBlock(fertilize.getBlock()) && fertilize.getBlocks().stream().allMatch(state -> owns(module, state.getWorld()));
+        case org.bukkit.event.block.BlockFromToEvent flow -> ownsBlock(flow.getBlock()) && ownsBlock(flow.getToBlock());
+        case org.bukkit.event.block.BlockPistonExtendEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
+        case org.bukkit.event.block.BlockPistonRetractEvent piston -> ownsBlock(piston.getBlock()) && piston.getBlocks().stream().allMatch(this::ownsBlock);
+        case org.bukkit.event.entity.EntityChangeBlockEvent change -> ownsEntity(change.getEntity()) && ownsBlock(change.getBlock());
+        case org.bukkit.event.entity.CreatureSpawnEvent spawn -> ownsEntity(spawn.getEntity());
+        case org.bukkit.event.block.BlockIgniteEvent ignite ->
+            ownsBlock(ignite.getBlock()) && (ignite.getIgnitingEntity() == null || ownsEntity(ignite.getIgnitingEntity()))
+                    && (ignite.getIgnitingBlock() == null || ownsBlock(ignite.getIgnitingBlock()));
+        case org.bukkit.event.block.BlockPlaceEvent place -> ownsPlayer(place.getPlayer()) && ownsBlock(place.getBlockPlaced())
+                && ownsBlock(place.getBlockAgainst()) && (!(place instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi)
+                        || multi.getReplacedBlockStates().stream().allMatch(state -> owns(module, state.getWorld())));
+        case org.bukkit.event.block.BlockBreakEvent broken -> ownsPlayer(broken.getPlayer()) && ownsBlock(broken.getBlock());
+        case org.bukkit.event.block.BlockExplodeEvent explosion -> ownsBlock(explosion.getBlock()) && explosion.blockList().stream().allMatch(this::ownsBlock);
+        case org.bukkit.event.entity.EntityExplodeEvent explosion ->
+            ownsEntity(explosion.getEntity()) && ownsLocation(explosion.getLocation()) && explosion.blockList().stream().allMatch(this::ownsBlock);
+        // death cleanup still runs for the owned victim getKiller exposes only an owned player
+        case org.bukkit.event.entity.EntityDeathEvent death -> ownsEntity(death.getEntity());
+        case org.bukkit.event.entity.EntityPickupItemEvent pickup -> ownsEntity(pickup.getEntity()) && ownsEntity(pickup.getItem());
+        case org.bukkit.event.entity.EntityTeleportEvent teleport -> ownsEntity(teleport.getEntity());
+        case com.destroystokyo.paper.event.player.PlayerPostRespawnEvent respawn -> ownsPlayer(respawn.getPlayer());
+        case org.bukkit.event.entity.EntityDamageEvent damage -> ownsEntity(damage.getEntity()) && ownsDamage(damage.getDamageSource())
                 && (!(damage instanceof org.bukkit.event.entity.EntityDamageByEntityEvent byEntity) || ownsEntity(byEntity.getDamager()))
-                && (!(damage instanceof org.bukkit.event.entity.EntityDamageByBlockEvent byBlock)
-                    || byBlock.getDamager() == null || ownsBlock(byBlock.getDamager()));
-            case org.bukkit.event.entity.EntityTargetEvent target -> ownsEntity(target.getEntity())
-                && (target.getTarget() == null || ownsEntity(target.getTarget()));
-            case org.bukkit.event.entity.ProjectileHitEvent hit -> ownsEntity(hit.getEntity())
-                && (hit.getHitEntity() == null || ownsEntity(hit.getHitEntity()))
+                && (!(damage instanceof org.bukkit.event.entity.EntityDamageByBlockEvent byBlock) || byBlock.getDamager() == null
+                        || ownsBlock(byBlock.getDamager()));
+        case org.bukkit.event.entity.EntityTargetEvent target ->
+            ownsEntity(target.getEntity()) && (target.getTarget() == null || ownsEntity(target.getTarget()));
+        case org.bukkit.event.entity.ProjectileHitEvent hit -> ownsEntity(hit.getEntity()) && (hit.getHitEntity() == null || ownsEntity(hit.getHitEntity()))
                 && (hit.getHitBlock() == null || ownsBlock(hit.getHitBlock()));
-            case org.bukkit.event.entity.ProjectileLaunchEvent launch -> ownsEntity(launch.getEntity());
-            case org.bukkit.event.block.BlockEvent block -> ownsBlock(block.getBlock());
-            default -> false;
+        case org.bukkit.event.entity.ProjectileLaunchEvent launch -> ownsEntity(launch.getEntity());
+        case org.bukkit.event.block.BlockEvent block -> ownsBlock(block.getBlock());
+        default -> false;
         };
     }
 
     private boolean ownsDamage(org.bukkit.damage.DamageSource damage) {
         return (damage.getCausingEntity() == null || ownsEntity(damage.getCausingEntity()))
-            && (damage.getDirectEntity() == null || ownsEntity(damage.getDirectEntity()))
-            && ownsLocation(damage.getDamageLocation());
+                && (damage.getDirectEntity() == null || ownsEntity(damage.getDirectEntity())) && ownsLocation(damage.getDamageLocation());
     }
 
     private boolean ownsEntity(Entity entity) {
@@ -190,10 +182,9 @@ public class GameEventRegistrar {
         }
         if (entity instanceof org.bukkit.entity.Projectile projectile) {
             return switch (projectile.getShooter()) {
-                case Entity shooter -> owns(module, shooter.getWorld())
-                    && (!(shooter instanceof Player player) || ownsPlayer(player));
-                case org.bukkit.projectiles.BlockProjectileSource source -> ownsBlock(source.getBlock());
-                case null, default -> true;
+            case Entity shooter -> owns(module, shooter.getWorld()) && (!(shooter instanceof Player player) || ownsPlayer(player));
+            case org.bukkit.projectiles.BlockProjectileSource source -> ownsBlock(source.getBlock());
+            case null, default -> true;
             };
         }
         return true;
@@ -218,9 +209,7 @@ public class GameEventRegistrar {
     private record HandlerKey(Object target, Method method) {
         @Override
         public boolean equals(Object object) {
-            return object instanceof HandlerKey other
-                && target == other.target
-                && method.equals(other.method);
+            return object instanceof HandlerKey other && target == other.target && method.equals(other.method);
         }
 
         @Override

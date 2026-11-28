@@ -29,14 +29,7 @@ public final class GameLocation {
     }
 
     GameLocation(GameWorld world, Location location) {
-        this(
-            validateWorld(world, location),
-            location.getX(),
-            location.getY(),
-            location.getZ(),
-            location.getYaw(),
-            location.getPitch()
-        );
+        this(validateWorld(world, location), location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
     }
 
     public GameLocation(GameWorld world, double x, double y, double z) {

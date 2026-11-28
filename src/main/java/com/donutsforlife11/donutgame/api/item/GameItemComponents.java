@@ -87,12 +87,20 @@ public final class GameItemComponents {
         return Math.max(0, integerValue(item.getPersistentDataContainer(), AUTO_IGNITE.key()));
     }
 
-    // RODO: Loot-table SNBT/JSON can encode small integers as byte or short tags.
+    // loot-table SNBT/JSON can encode small integers as byte or short tags
     static int integerValue(io.papermc.paper.persistence.PersistentDataContainerView data, NamespacedKey key) {
-        if (data.has(key, PersistentDataType.INTEGER)) return data.get(key, PersistentDataType.INTEGER);
-        if (data.has(key, PersistentDataType.BYTE)) return data.get(key, PersistentDataType.BYTE);
-        if (data.has(key, PersistentDataType.SHORT)) return data.get(key, PersistentDataType.SHORT);
-        if (data.has(key, PersistentDataType.LONG)) return (int) Math.clamp(data.get(key, PersistentDataType.LONG), Integer.MIN_VALUE, Integer.MAX_VALUE);
+        if (data.has(key, PersistentDataType.INTEGER)) {
+            return data.get(key, PersistentDataType.INTEGER);
+        }
+        if (data.has(key, PersistentDataType.BYTE)) {
+            return data.get(key, PersistentDataType.BYTE);
+        }
+        if (data.has(key, PersistentDataType.SHORT)) {
+            return data.get(key, PersistentDataType.SHORT);
+        }
+        if (data.has(key, PersistentDataType.LONG)) {
+            return (int) Math.clamp(data.get(key, PersistentDataType.LONG), Integer.MIN_VALUE, Integer.MAX_VALUE);
+        }
         return 0;
     }
 
@@ -134,12 +142,11 @@ public final class GameItemComponents {
         if (player != null && hasTeamSync(item)) {
             item = applyTeamSync(player.getTeam(), item);
         }
-        if (item.getPersistentDataContainer().has(INTERACT_EVENT.key(), INTERACT_EVENT.type())
-            && !item.isDataOverridden(DataComponentTypes.CONSUMABLE)) {
+        if (item.getPersistentDataContainer().has(INTERACT_EVENT.key(), INTERACT_EVENT.type()) && !item.isDataOverridden(DataComponentTypes.CONSUMABLE)) {
             item.setData(DataComponentTypes.CONSUMABLE,
-                io.papermc.paper.datacomponent.item.Consumable.consumable().consumeSeconds(3600).hasConsumeParticles(false)
-                    .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.NONE)
-                    .sound(net.kyori.adventure.key.Key.key("minecraft:intentionally_empty")));
+                    io.papermc.paper.datacomponent.item.Consumable.consumable().consumeSeconds(3600).hasConsumeParticles(false)
+                            .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.NONE)
+                            .sound(net.kyori.adventure.key.Key.key("minecraft:intentionally_empty")));
         }
         if ((hasInfiniteBuild(item) || hasInfiniteUse(item)) && !item.isDataOverridden(DataComponentTypes.MAX_STACK_SIZE)) {
             item.unsetData(DataComponentTypes.DAMAGE);
@@ -172,21 +179,51 @@ public final class GameItemComponents {
             return DyeColor.WHITE;
         }
         NamedTextColor color = team.color();
-        if (color == NamedTextColor.BLACK) return DyeColor.BLACK;
-        if (color == NamedTextColor.DARK_BLUE) return DyeColor.BLUE;
-        if (color == NamedTextColor.BLUE) return DyeColor.BLUE;
-        if (color == NamedTextColor.DARK_GREEN) return DyeColor.GREEN;
-        if (color == NamedTextColor.GREEN) return DyeColor.LIME;
-        if (color == NamedTextColor.DARK_AQUA) return DyeColor.CYAN;
-        if (color == NamedTextColor.AQUA) return DyeColor.LIGHT_BLUE;
-        if (color == NamedTextColor.DARK_RED) return DyeColor.BROWN;
-        if (color == NamedTextColor.RED) return DyeColor.RED;
-        if (color == NamedTextColor.DARK_PURPLE) return DyeColor.PURPLE;
-        if (color == NamedTextColor.LIGHT_PURPLE) return DyeColor.PINK;
-        if (color == NamedTextColor.GOLD) return DyeColor.ORANGE;
-        if (color == NamedTextColor.YELLOW) return DyeColor.YELLOW;
-        if (color == NamedTextColor.DARK_GRAY) return DyeColor.GRAY;
-        if (color == NamedTextColor.GRAY) return DyeColor.LIGHT_GRAY;
+        if (color == NamedTextColor.BLACK) {
+            return DyeColor.BLACK;
+        }
+        if (color == NamedTextColor.DARK_BLUE) {
+            return DyeColor.BLUE;
+        }
+        if (color == NamedTextColor.BLUE) {
+            return DyeColor.BLUE;
+        }
+        if (color == NamedTextColor.DARK_GREEN) {
+            return DyeColor.GREEN;
+        }
+        if (color == NamedTextColor.GREEN) {
+            return DyeColor.LIME;
+        }
+        if (color == NamedTextColor.DARK_AQUA) {
+            return DyeColor.CYAN;
+        }
+        if (color == NamedTextColor.AQUA) {
+            return DyeColor.LIGHT_BLUE;
+        }
+        if (color == NamedTextColor.DARK_RED) {
+            return DyeColor.BROWN;
+        }
+        if (color == NamedTextColor.RED) {
+            return DyeColor.RED;
+        }
+        if (color == NamedTextColor.DARK_PURPLE) {
+            return DyeColor.PURPLE;
+        }
+        if (color == NamedTextColor.LIGHT_PURPLE) {
+            return DyeColor.PINK;
+        }
+        if (color == NamedTextColor.GOLD) {
+            return DyeColor.ORANGE;
+        }
+        if (color == NamedTextColor.YELLOW) {
+            return DyeColor.YELLOW;
+        }
+        if (color == NamedTextColor.DARK_GRAY) {
+            return DyeColor.GRAY;
+        }
+        if (color == NamedTextColor.GRAY) {
+            return DyeColor.LIGHT_GRAY;
+        }
         return DyeColor.WHITE;
     }
 
@@ -222,7 +259,7 @@ public final class GameItemComponents {
             return false;
         }
         var data = item.getPersistentDataContainer();
-        // RODO: Paper throws on mismatched reads; item notation and older kits may store flags as integers.
+        // paper throws on mismatched reads; item notation and older kits may store flags as integers
         if (data.has(component.key(), PersistentDataType.BYTE)) {
             return data.get(component.key(), PersistentDataType.BYTE) != 0;
         }
@@ -241,15 +278,12 @@ public final class GameItemComponents {
     }
 
     private static Component playerVisibilityName(PlayerVisibilityMode mode) {
-        return Component.text("Player Visibility")
-            .append(Component.space())
-            .append(Component.text("(" + mode.displayName() + ")").decorate(TextDecoration.ITALIC));
+        return Component.text("Player Visibility").append(Component.space())
+                .append(Component.text("(" + mode.displayName() + ")").decorate(TextDecoration.ITALIC));
     }
 
     public enum PlayerVisibilityMode {
-        EVERYONE("everyone", "Everyone"),
-        TEAM_ONLY("team_only", "Team Only"),
-        SELF_ONLY("self_only", "Self Only");
+        EVERYONE("everyone", "Everyone"), TEAM_ONLY("team_only", "Team Only"), SELF_ONLY("self_only", "Self Only");
 
         private final String key;
         private final String displayName;

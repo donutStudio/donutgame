@@ -44,15 +44,13 @@ public abstract class GameObjectSpecsGenerateTask extends DefaultTask {
             Files.createDirectories(outputDirectory.resolve(OBJECT_PACKAGE_NAME.replace('.', '/')));
             Files.createDirectories(outputDirectory.resolve(ITEM_PACKAGE_NAME.replace('.', '/')));
 
-            URL[] urls = getClasspath().getFiles().stream()
-                .map(file -> {
-                    try {
-                        return file.toURI().toURL();
-                    } catch (IOException exception) {
-                        throw new GradleException("Failed to build classpath URL for " + file, exception);
-                    }
-                })
-                .toArray(URL[]::new);
+            URL[] urls = getClasspath().getFiles().stream().map(file -> {
+                try {
+                    return file.toURI().toURL();
+                } catch (IOException exception) {
+                    throw new GradleException("Failed to build classpath URL for " + file, exception);
+                }
+            }).toArray(URL[]::new);
 
             try (URLClassLoader classLoader = new URLClassLoader(urls, getClass().getClassLoader())) {
                 String materialSource = source("org/bukkit/Material.java");
@@ -147,11 +145,8 @@ public abstract class GameObjectSpecsGenerateTask extends DefaultTask {
         StringBuilder source = generatedHeader(OBJECT_PACKAGE_NAME);
         source.append("public final class GameBlocks {\n");
         for (String block : blocks) {
-            source.append("    public static final GameBlockType ")
-                .append(block)
-                .append(" = GameBlockType.of(org.bukkit.Material.")
-                .append(block)
-                .append(");\n");
+            source.append("    public static final GameBlockType ").append(block).append(" = GameBlockType.of(org.bukkit.Material.").append(block)
+                    .append(");\n");
         }
         source.append("\n");
         source.append("    private GameBlocks() {\n");
@@ -170,11 +165,7 @@ public abstract class GameObjectSpecsGenerateTask extends DefaultTask {
         StringBuilder source = generatedHeader(ITEM_PACKAGE_NAME);
         source.append("public final class GameItems {\n");
         for (String item : items) {
-            source.append("    public static final GameItemType ")
-                .append(item)
-                .append(" = GameItemType.of(org.bukkit.Material.")
-                .append(item)
-                .append(");\n");
+            source.append("    public static final GameItemType ").append(item).append(" = GameItemType.of(org.bukkit.Material.").append(item).append(");\n");
         }
         source.append("\n");
         source.append("    private GameItems() {\n");
@@ -195,7 +186,7 @@ public abstract class GameObjectSpecsGenerateTask extends DefaultTask {
         source.append("    public static java.util.List<GameItem> items(java.util.Collection<String> notation) {\n");
         source.append("        return ItemNotation.items(notation);\n");
         source.append("    }\n\n");
-        source.append("    public static GameLootTable lootPool(com.donutsforlife11.donutgame.internal.game.GameModule owner, java.util.Collection<?> items) {\n");
+        source.append("    public static GameLootTable lootPool(com.donutsforlife11.donutgame.api.game.GameModule owner, java.util.Collection<?> items) {\n");
         source.append("        return new GameLootTable(owner, ItemNotation.lootTable(items));\n");
         source.append("    }\n");
         source.append("}\n");
@@ -206,11 +197,8 @@ public abstract class GameObjectSpecsGenerateTask extends DefaultTask {
         StringBuilder source = generatedHeader(OBJECT_PACKAGE_NAME);
         source.append("public final class GameEntities {\n");
         for (String entity : entities) {
-            source.append("    public static final GameEntityType ")
-                .append(entity)
-                .append(" = GameEntityType.of(org.bukkit.entity.EntityType.")
-                .append(entity)
-                .append(");\n");
+            source.append("    public static final GameEntityType ").append(entity).append(" = GameEntityType.of(org.bukkit.entity.EntityType.").append(entity)
+                    .append(");\n");
         }
         source.append("\n");
         source.append("    private GameEntities() {\n");

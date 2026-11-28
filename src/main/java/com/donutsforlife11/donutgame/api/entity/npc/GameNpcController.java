@@ -28,9 +28,13 @@ public final class GameNpcController {
 
     private static boolean canRepath() {
         int now = org.bukkit.Bukkit.getCurrentTick();
-        if (searchTick != now) { searchTick = now; searchesThisTick = 0; }
+        if (searchTick != now) {
+            searchTick = now;
+            searchesThisTick = 0;
+        }
         return searchesThisTick < 2;
     }
+
     private final GameNpc npc;
     private PathfindingMode pathfindingMode = PathfindingMode.DEFAULT;
     private final PathfindSettings settings = new PathfindSettings();
@@ -55,34 +59,48 @@ public final class GameNpcController {
     private double headOffset;
     private double headTarget;
 
-    /** Maximum body turn in degrees per tick. Movement still follows the collision-checked route. */
+    // maximum body turn in degrees per tick Movement still follows the collision-checked route
     public void setTurnSpeed(double degrees) {
-        if (!Double.isFinite(degrees) || degrees <= 0) throw new IllegalArgumentException("Turn speed must be positive.");
+        if (!Double.isFinite(degrees) || degrees <= 0) {
+            throw new IllegalArgumentException("Turn speed must be positive.");
+        }
         turnSpeed = degrees;
     }
 
-    /** A module may own coordinated opening, closing and restoration of passages. */
-    public void onPassage(Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> action) { passageAction = action; }
-    private record BlockCell(int x, int y, int z) { }
-    private record CollisionBlock(org.bukkit.Material material, List<BoundingBox> shapes) { }
-    // Scoped to a search or steering tick: edits and passage changes are never stale.
+    // a module may own coordinated opening, closing and restoration of passages
+    public void onPassage(Consumer<com.donutsforlife11.donutgame.api.map.GameBlock> action) {
+        passageAction = action;
+    }
+
+    private record BlockCell(int x, int y, int z) {
+    }
+
+    private record CollisionBlock(org.bukkit.Material material, List<BoundingBox> shapes) {
+    }
+
+    // scoped to a search or steering tick: edits and passage changes are never stale
     private Map<BlockCell, CollisionBlock> collisionShapes = new HashMap<>();
 
     private void clearCollisionShapes() {
-        // HashMap.clear retains its largest bucket array. A long search must not
-        // make every subsequent tiny steering tick clear thousands of buckets.
-        if (collisionShapes.size() > 256) collisionShapes = new HashMap<>();
-        else collisionShapes.clear();
+        // hashMap.clear retains its largest bucket array A long search must not
+        // make every subsequent tiny steering tick clear thousands of buckets
+        if (collisionShapes.size() > 256) {
+            collisionShapes = new HashMap<>();
+        } else {
+            collisionShapes.clear();
+        }
     }
 
     private CollisionBlock collisionBlock(World world, int x, int y, int z) {
         BlockCell key = new BlockCell(x, y, z);
         CollisionBlock cached = collisionShapes.get(key);
-        if (cached != null) return cached;
+        if (cached != null) {
+            return cached;
+        }
         Block block = world.getBlockAt(x, y, z);
         org.bukkit.Material material = block.getType();
         List<BoundingBox> boxes = material.isAir() ? List.of() : shapes(block);
-        // Store world-space boxes once, instead of cloning them on every edge probe.
+        // store world-space boxes once, instead of cloning them on every edge probe
         boxes = boxes.stream().map(box -> box.clone().shift(x, y, z)).toList();
         cached = new CollisionBlock(material, boxes);
         collisionShapes.put(key, cached);
@@ -93,8 +111,13 @@ public final class GameNpcController {
         this.npc = npc;
     }
 
-    public void setPathfindingMode(PathfindingMode mode) { pathfindingMode = Objects.requireNonNull(mode); }
-    public PathfindingMode pathfindingMode() { return pathfindingMode; }
+    public void setPathfindingMode(PathfindingMode mode) {
+        pathfindingMode = Objects.requireNonNull(mode);
+    }
+
+    public PathfindingMode pathfindingMode() {
+        return pathfindingMode;
+    }
 
     public void moveTo(GameLocation location) {
         navigate(List.of(Objects.requireNonNull(location, "location")), null, false);
@@ -104,7 +127,7 @@ public final class GameNpcController {
         navigate(List.copyOf(locations), null, false);
     }
 
-    /** Follow a prevalidated route, replanning if temporary collision geometry blocks it. */
+    // follow a prevalidated route, replanning if temporary collision geometry blocks it
     public void pathfindAlong(List<GameLocation> locations) {
         navigate(List.copyOf(locations), null, false);
         pathfinding = true;
@@ -119,8 +142,8 @@ public final class GameNpcController {
         if (entity.world() != npc.world()) {
             throw new IllegalArgumentException("NPC target belongs to another game world.");
         }
-        follow(() -> entity.isDead() || (entity instanceof com.donutsforlife11.donutgame.api.player.GamePlayer player
-            && !player.isOnline()) ? null : entity.getLocation());
+        follow(() -> entity.isDead() || (entity instanceof com.donutsforlife11.donutgame.api.player.GamePlayer player && !player.isOnline()) ? null
+                : entity.getLocation());
     }
 
     public void pathfindTo(GameLocation location) {
@@ -136,8 +159,8 @@ public final class GameNpcController {
         if (entity.world() != npc.world()) {
             throw new IllegalArgumentException("NPC target belongs to another game world.");
         }
-        pathfindFollowing(() -> entity.isDead() || (entity instanceof com.donutsforlife11.donutgame.api.player.GamePlayer player
-            && !player.isOnline()) ? null : entity.getLocation());
+        pathfindFollowing(() -> entity.isDead() || (entity instanceof com.donutsforlife11.donutgame.api.player.GamePlayer player && !player.isOnline()) ? null
+                : entity.getLocation());
     }
 
     private void navigate(List<GameLocation> locations, Supplier<GameLocation> following, boolean pathfinding) {
@@ -162,7 +185,7 @@ public final class GameNpcController {
                 finishNavigation(locations.isEmpty());
             }
         } else {
-            navigating = false; // The first supplied destination starts the first attempt.
+            navigating = false; // the first supplied destination starts the first attempt
         }
     }
 
@@ -301,10 +324,9 @@ public final class GameNpcController {
         Location position = npc.mannequin.getLocation();
         if (following != null) {
             GameLocation supplied = following.get();
-            boolean valid = supplied != null && (supplied.world() == null || supplied.world() == npc.world())
-                && Double.isFinite(supplied.x()) && Double.isFinite(supplied.y()) && Double.isFinite(supplied.z());
-            double distance = valid ? position.toVector().distanceSquared(new Vector(supplied.x(), supplied.y(), supplied.z()))
-                : Double.POSITIVE_INFINITY;
+            boolean valid = supplied != null && (supplied.world() == null || supplied.world() == npc.world()) && Double.isFinite(supplied.x())
+                    && Double.isFinite(supplied.y()) && Double.isFinite(supplied.z());
+            double distance = valid ? position.toVector().distanceSquared(new Vector(supplied.x(), supplied.y(), supplied.z())) : Double.POSITIVE_INFINITY;
             if (distance > navigationRange * navigationRange) {
                 if (navigating) {
                     finishNavigation(false);
@@ -318,11 +340,11 @@ public final class GameNpcController {
                 retryTicks--;
                 return;
             }
-            boolean changed = target == null || new Vector(target.x(), target.y(), target.z())
-                .distanceSquared(new Vector(supplied.x(), supplied.y(), supplied.z())) > 0.25;
+            boolean changed = target == null
+                    || new Vector(target.x(), target.y(), target.z()).distanceSquared(new Vector(supplied.x(), supplied.y(), supplied.z())) > 0.25;
             boolean needsRoute = !navigating || (changed && (!pathfinding || --repathTicks <= 0));
-            // Keep steering a valid route while waiting for the shared search
-            // budget. A busy tick is not a navigation failure or an arrival.
+            // keep steering a valid route while waiting for the shared search
+            // budget A busy tick is not a navigation failure or an arrival
             if (needsRoute && (!pathfinding || canRepath())) {
                 target = supplied.inWorld(npc.world());
                 if (!navigating) {
@@ -344,8 +366,9 @@ public final class GameNpcController {
         if (pathfindingMode == PathfindingMode.ROUNDED) {
             while (waypoint + 1 < route.size()) {
                 GameLocation point = route.get(waypoint);
-                if (Math.hypot(point.x() - position.getX(), point.z() - position.getZ()) > 0.35
-                    || Math.abs(point.y() - position.getY()) > 0.2) break;
+                if (Math.hypot(point.x() - position.getX(), point.z() - position.getZ()) > 0.35 || Math.abs(point.y() - position.getY()) > 0.2) {
+                    break;
+                }
                 waypoint++;
             }
         }
@@ -370,12 +393,14 @@ public final class GameNpcController {
         }
         double ux = dx / horizontal;
         double uz = dz / horizontal;
-        if (settings.openDoors()) openPassages(position, ux, uz);
-        // Probe the full hitbox ahead. The same geometry is used by A* and direct steering.
+        if (settings.openDoors()) {
+            openPassages(position, ux, uz);
+        }
+        // probe the full hitbox ahead The same geometry is used by A* and direct steering
         double probe = Math.min(horizontal, 0.45);
         double floor = standingHeight(position.getX() + ux * probe, position.getY(), position.getZ() + uz * probe);
-        if (!Double.isFinite(floor) || !canTraverse(position.getX(), position.getY(), position.getZ(),
-            position.getX() + ux * probe, floor, position.getZ() + uz * probe)) {
+        if (!Double.isFinite(floor)
+                || !canTraverse(position.getX(), position.getY(), position.getZ(), position.getX() + ux * probe, floor, position.getZ() + uz * probe)) {
             npc.mannequin.setVelocity(npc.mannequin.getVelocity().setX(0).setZ(0));
             if (pathfinding && --repathTicks <= 0 && canRepath()) {
                 repathTicks = 10;
@@ -391,28 +416,29 @@ public final class GameNpcController {
         double delta = ((yaw - npc.mannequin.getBodyYaw() + 540) % 360) - 180;
         yaw = npc.mannequin.getBodyYaw() + (float) Math.clamp(delta, -turnSpeed, turnSpeed);
         if (turnSpeed < 180) {
-            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.008)
-                headTarget = java.util.concurrent.ThreadLocalRandom.current().nextDouble(-18,18);
-            headOffset += Math.clamp(headTarget-headOffset,-1.5,1.5);
+            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.008) {
+                headTarget = java.util.concurrent.ThreadLocalRandom.current().nextDouble(-18, 18);
+            }
+            headOffset += Math.clamp(headTarget - headOffset, -1.5, 1.5);
         }
-        npc.mannequin.setRotation(yaw+(float)headOffset, position.getPitch());
+        npc.mannequin.setRotation(yaw + (float) headOffset, position.getPitch());
         npc.mannequin.setBodyYaw(yaw);
         double rise = floor - position.getY();
         double step = Math.min(verticalTolerance, npc.attributeValue(Attribute.STEP_HEIGHT));
         if (rise > step + 1.0E-5 && npc.mannequin.isOnGround()) {
             npc.jump();
         }
-        // Match vanilla ground acceleration; the mannequin applies native friction, gravity,
-        // collisions and jumping. No teleports or replacement physics loop are used.
+        // match vanilla ground acceleration; the mannequin applies native friction, gravity,
+        // collisions and jumping No teleports or replacement physics loop are used
         Block below = position.getWorld().getBlockAt(position.getBlockX(), (int) Math.floor(position.getY() - 0.500001), position.getBlockZ());
         double friction = below.getType().getSlipperiness();
         double speed = npc.attributeValue(Attribute.MOVEMENT_SPEED) * (npc.isSprinting() && !npc.isSneaking() ? 1.3 : 1.0);
-        double acceleration = npc.mannequin.isInWater() ? 0.02 : npc.mannequin.isOnGround()
-            ? speed * 0.216 / (friction * friction * friction) : npc.isSprinting() ? 0.026 : 0.02;
+        double acceleration = npc.mannequin.isInWater() ? 0.02
+                : npc.mannequin.isOnGround() ? speed * 0.216 / (friction * friction * friction) : npc.isSprinting() ? 0.026 : 0.02;
         acceleration *= 0.98 * (npc.isSneaking() ? npc.attributeValue(Attribute.SNEAKING_SPEED) : 1.0);
         Vector velocity = npc.mannequin.getVelocity();
         velocity.setX(velocity.getX() + ux * acceleration).setZ(velocity.getZ() + uz * acceleration);
-        // Brake near a waypoint without replacing vertical momentum or overshooting a turn.
+        // brake near a waypoint without replacing vertical momentum or overshooting a turn
         double horizontalSpeed = Math.hypot(velocity.getX(), velocity.getZ());
         if (horizontalSpeed > horizontal) {
             velocity.setX(ux * horizontal).setZ(uz * horizontal);
@@ -420,16 +446,16 @@ public final class GameNpcController {
         npc.mannequin.setVelocity(velocity);
     }
 
-    /** Bounded A*: cardinal edges avoid diagonal corner cutting; no chunks are loaded. */
+    // bounded A*: cardinal edges avoid diagonal corner cutting; no chunks are loaded
     public List<GameLocation> findPath(GameLocation location) {
         npc.requireCurrentWorld();
         GameScope.requireLocation(npc.world(), location);
         Objects.requireNonNull(location, "location");
-        if ((location.world() != null && location.world() != npc.world()) || !Double.isFinite(location.x())
-            || !Double.isFinite(location.y()) || !Double.isFinite(location.z())) {
+        if ((location.world() != null && location.world() != npc.world()) || !Double.isFinite(location.x()) || !Double.isFinite(location.y())
+                || !Double.isFinite(location.z())) {
             throw new IllegalArgumentException("Path destination must be finite and in the NPC's world.");
         }
-        canRepath(); // Reset per-tick accounting; explicit synchronous API calls still complete.
+        canRepath(); // reset per-tick accounting; explicit synchronous API calls still complete
         searchesThisTick++;
         Location start = npc.mannequin.getLocation();
         clearCollisionShapes();
@@ -445,21 +471,22 @@ public final class GameNpcController {
             return List.of();
         }
         GameLocation origin = new GameLocation(npc.world(), start.getX(), start.getY(), start.getZ());
-        // Discounted passage routes still need A*: a clear straight line must
-        // not bypass the module's preference for using doors and gates.
+        // discounted passage routes still need A*: a clear straight line must
+        // not bypass the module's preference for using doors and gates
         if (settings.passageCost() == 1 && traversableSegment(origin, location)) {
             clearCollisionShapes();
             return List.of(location.inWorld(npc.world()));
         }
-        // Each cell's collision surface is evaluated once per search, including failed cells.
-        record Cell(int x, long y, int z) { }
-        record Node(GameLocation location, Cell cell, Node parent, double cost, double score) { }
+        // each cell's collision surface is evaluated once per search, including failed cells
+        record Cell(int x, long y, int z) {
+        }
+        record Node(GameLocation location, Cell cell, Node parent, double cost, double score) {
+        }
         Map<Cell, Double> heights = new HashMap<>();
         Map<Cell, Double> costs = new HashMap<>();
         PriorityQueue<Node> open = new PriorityQueue<>(Comparator.comparingDouble(Node::score));
         Cell startCell = new Cell(start.getBlockX(), Math.round(start.getY() * 16), start.getBlockZ());
-        open.add(new Node(new GameLocation(npc.world(), start.getX(), start.getY(), start.getZ()), startCell,
-            null, 0, start.toVector().distance(destination)));
+        open.add(new Node(new GameLocation(npc.world(), start.getX(), start.getY(), start.getZ()), startCell, null, 0, start.toVector().distance(destination)));
         costs.put(startCell, 0.0);
         int expanded = 0;
         while (!open.isEmpty() && expanded++ < 4096) {
@@ -468,17 +495,18 @@ public final class GameNpcController {
                 continue;
             }
             GameLocation at = current.location();
-            // Connect to the exact destination rather than silently accepting a nearby block.
-            if (current.cell().x() == location.blockX() && current.cell().z() == location.blockZ()
-                && Math.abs(at.y() - destinationHeight) <= arrivalDistance
-                && canTraverse(at.x(), at.y(), at.z(), location.x(), destinationHeight, location.z())) {
+            // connect to the exact destination rather than silently accepting a nearby block
+            if (current.cell().x() == location.blockX() && current.cell().z() == location.blockZ() && Math.abs(at.y() - destinationHeight) <= arrivalDistance
+                    && canTraverse(at.x(), at.y(), at.z(), location.x(), destinationHeight, location.z())) {
                 List<GameLocation> path = new ArrayList<>();
                 path.add(new GameLocation(npc.world(), location.x(), destinationHeight, location.z()));
                 for (Node node = current; node.parent() != null; node = node.parent()) {
                     path.add(node.location());
                 }
                 Collections.reverse(path);
-                if (pathfindingMode == PathfindingMode.ROUNDED) path = roundPath(path);
+                if (pathfindingMode == PathfindingMode.ROUNDED) {
+                    path = roundPath(path);
+                }
                 clearCollisionShapes();
                 return List.copyOf(path);
             }
@@ -492,22 +520,24 @@ public final class GameNpcController {
                 }
                 Cell probe = new Cell(x, Math.round(at.y() * 16), z);
                 double y = heights.computeIfAbsent(probe, ignored -> standingHeight(px, at.y(), pz));
-                if (!Double.isFinite(y) || (px - start.getX()) * (px - start.getX())
-                    + (y - start.getY()) * (y - start.getY()) + (pz - start.getZ()) * (pz - start.getZ()) > radiusSquared) {
+                if (!Double.isFinite(y) || (px - start.getX()) * (px - start.getX()) + (y - start.getY()) * (y - start.getY())
+                        + (pz - start.getZ()) * (pz - start.getZ()) > radiusSquared) {
                     continue;
                 }
                 Cell cell = new Cell(x, Math.round(y * 16), z);
-                Block foot = start.getWorld().getBlockAt(x,(int)Math.floor(y),z);
+                Block foot = start.getWorld().getBlockAt(x, (int) Math.floor(y), z);
                 double weight = passage(foot) ? settings.passageCost() : 1;
                 double cost = current.cost() + weight * Math.hypot(Math.hypot(px - at.x(), pz - at.z()), y - at.y());
                 if (cost >= costs.getOrDefault(cell, Double.POSITIVE_INFINITY)) {
                     continue;
                 }
-                if (!canTraverse(at.x(), at.y(), at.z(), px, y, pz)) continue;
+                if (!canTraverse(at.x(), at.y(), at.z(), px, y, pz)) {
+                    continue;
+                }
                 costs.put(cell, cost);
-                double heuristic = Math.sqrt((px - location.x()) * (px - location.x())
-                    + (y - location.y()) * (y - location.y()) + (pz - location.z()) * (pz - location.z()));
-                open.add(new Node(new GameLocation(npc.world(), px, y, pz), cell, current, cost, cost + heuristic*settings.passageCost()));
+                double heuristic = Math
+                        .sqrt((px - location.x()) * (px - location.x()) + (y - location.y()) * (y - location.y()) + (pz - location.z()) * (pz - location.z()));
+                open.add(new Node(new GameLocation(npc.world(), px, y, pz), cell, current, cost, cost + heuristic * settings.passageCost()));
             }
         }
         clearCollisionShapes();
@@ -515,30 +545,35 @@ public final class GameNpcController {
     }
 
     private List<GameLocation> roundPath(List<GameLocation> path) {
-        // Remove redundant waypoints only after sampling floor support and the complete hitbox.
+        // remove redundant waypoints only after sampling floor support and the complete hitbox
         var simplified = new ArrayList<GameLocation>();
         GameLocation anchor = npc.getLocation();
         for (int index = 0; index < path.size();) {
             int farthest = index;
-            for (int candidate = Math.min(path.size()-1,index+12); candidate > index; candidate--) {
-                if (traversableSegment(anchor,path.get(candidate))) { farthest = candidate; break; }
+            for (int candidate = Math.min(path.size() - 1, index + 12); candidate > index; candidate--) {
+                if (traversableSegment(anchor, path.get(candidate))) {
+                    farthest = candidate;
+                    break;
+                }
             }
             anchor = path.get(farthest);
             simplified.add(anchor);
-            index = farthest+1;
+            index = farthest + 1;
         }
         path = simplified;
         List<GameLocation> corners = new ArrayList<>();
         corners.add(npc.getLocation());
-        // RODO: Merge straight runs so turns can sweep over several blocks rather than every A* cell.
+        // merge straight runs so turns can sweep over several blocks rather than every A* cell
         for (int i = 0; i < path.size(); i++) {
             GameLocation previous = corners.getLast(), current = path.get(i);
             if (i + 1 < path.size()) {
                 GameLocation next = path.get(i + 1);
                 double ax = current.x() - previous.x(), az = current.z() - previous.z();
                 double bx = next.x() - current.x(), bz = next.z() - current.z();
-                if (Math.abs(previous.y() - current.y()) < 0.001 && Math.abs(current.y() - next.y()) < 0.001
-                    && Math.abs(ax * bz - az * bx) < 0.001 && ax * bx + az * bz > 0) continue;
+                if (Math.abs(previous.y() - current.y()) < 0.001 && Math.abs(current.y() - next.y()) < 0.001 && Math.abs(ax * bz - az * bx) < 0.001
+                        && ax * bx + az * bz > 0) {
+                    continue;
+                }
             }
             corners.add(current);
         }
@@ -563,7 +598,7 @@ public final class GameNpcController {
             }
         }
         rounded.add(corners.getLast());
-        // RODO: Validate the full hitbox along every segment; tight corners retain the original safe route.
+        // validate the full hitbox along every segment; tight corners retain the original safe route
         GameLocation previous = rounded.getFirst();
         for (GameLocation next : rounded.subList(1, rounded.size())) {
             double length = Math.hypot(next.x() - previous.x(), next.z() - previous.z());
@@ -573,7 +608,9 @@ public final class GameNpcController {
                 GameLocation probe = interpolate(previous, next, sample / (double) samples);
                 double floor = standingHeight(probe.x(), probe.y(), probe.z());
                 if (!Double.isFinite(floor) || Math.abs(floor - probe.y()) > 0.1
-                    || !canTraverse(step.x(), step.y(), step.z(), probe.x(), probe.y(), probe.z())) return path;
+                        || !canTraverse(step.x(), step.y(), step.z(), probe.x(), probe.y(), probe.z())) {
+                    return path;
+                }
                 step = probe;
             }
             previous = next;
@@ -582,25 +619,28 @@ public final class GameNpcController {
     }
 
     private GameLocation interpolate(GameLocation a, GameLocation b, double t) {
-        return new GameLocation(npc.world(), a.x() + (b.x() - a.x()) * t,
-            a.y() + (b.y() - a.y()) * t, a.z() + (b.z() - a.z()) * t);
+        return new GameLocation(npc.world(), a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t, a.z() + (b.z() - a.z()) * t);
     }
 
     private boolean traversableSegment(GameLocation from, GameLocation to) {
-        if (Math.abs(from.y()-to.y()) > 0.001) return false;
-        int samples = Math.max(1,(int)Math.ceil(Math.hypot(to.x()-from.x(),to.z()-from.z())/0.2));
+        if (Math.abs(from.y() - to.y()) > 0.001) {
+            return false;
+        }
+        int samples = Math.max(1, (int) Math.ceil(Math.hypot(to.x() - from.x(), to.z() - from.z()) / 0.2));
         GameLocation previous = from;
         for (int i = 1; i <= samples; i++) {
-            GameLocation point = interpolate(from,to,i/(double)samples);
-            double floor = standingHeight(point.x(),point.y(),point.z());
-            if (!Double.isFinite(floor) || Math.abs(floor-point.y()) > 0.1
-                || !canTraverse(previous.x(),previous.y(),previous.z(),point.x(),point.y(),point.z())) return false;
+            GameLocation point = interpolate(from, to, i / (double) samples);
+            double floor = standingHeight(point.x(), point.y(), point.z());
+            if (!Double.isFinite(floor) || Math.abs(floor - point.y()) > 0.1
+                    || !canTraverse(previous.x(), previous.y(), previous.z(), point.x(), point.y(), point.z())) {
+                return false;
+            }
             previous = point;
         }
         return true;
     }
 
-    /** Find a safe collision surface under the NPC's footprint, including partial blocks. */
+    // find a safe collision surface under the NPC's footprint, including partial blocks
     private double standingHeight(double x, double fromY, double z) {
         World world = npc.mannequin.getWorld();
         double halfWidth = npc.mannequin.getWidth() / 2 - 1.0E-5;
@@ -613,18 +653,17 @@ public final class GameNpcController {
                 if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
                     return Double.NaN;
                 }
-                for (int by = Math.max(world.getMinHeight(), (int) Math.floor(minimum) - 1);
-                     by <= Math.min(world.getMaxHeight() - 1, (int) Math.floor(maximum)); by++) {
+                for (int by = Math.max(world.getMinHeight(), (int) Math.floor(minimum) - 1); by <= Math.min(world.getMaxHeight() - 1,
+                        (int) Math.floor(maximum)); by++) {
                     CollisionBlock block = collisionBlock(world, bx, by, bz);
                     var shapes = block.shapes();
                     for (BoundingBox shape : shapes) {
                         double top = shape.getMaxY();
-                        if (top < minimum || top > maximum + 1.0E-5 || top < highest - 1.0E-5
-                            || shape.getMaxX() <= x - halfWidth || shape.getMinX() >= x + halfWidth
-                            || shape.getMaxZ() <= z - halfWidth || shape.getMinZ() >= z + halfWidth) {
+                        if (top < minimum || top > maximum + 1.0E-5 || top < highest - 1.0E-5 || shape.getMaxX() <= x - halfWidth
+                                || shape.getMinX() >= x + halfWidth || shape.getMaxZ() <= z - halfWidth || shape.getMinZ() >= z + halfWidth) {
                             continue;
                         }
-                        // Unsafe supports must win over a safe floor underneath them.
+                        // unsafe supports must win over a safe floor underneath them
                         if (top > highest + 1.0E-5) {
                             highest = top;
                             safe = settings.walkable.contains(block.material());
@@ -638,7 +677,7 @@ public final class GameNpcController {
         return safe && Double.isFinite(highest) && canTraverse(x, highest, z, x, highest, z) ? highest : Double.NaN;
     }
 
-    /** Sweep a standing hitbox over an edge, checking headroom, hazards and real shapes. */
+    // sweep a standing hitbox over an edge, checking headroom, hazards and real shapes
     private boolean canTraverse(double x, double y, double z, double tx, double ty, double tz) {
         if (ty - y > Math.min(verticalTolerance, 1.25) + 1.0E-5 || y - ty > 3.0) {
             return false;
@@ -650,24 +689,24 @@ public final class GameNpcController {
         if (Math.min(y, ty) < world.getMinHeight() || topY + height >= world.getMaxHeight()) {
             return false;
         }
-        BoundingBox swept = new BoundingBox(Math.min(x, tx) - halfWidth, topY + 1.0E-5, Math.min(z, tz) - halfWidth,
-            Math.max(x, tx) + halfWidth, topY + height - 1.0E-5, Math.max(z, tz) + halfWidth);
-        BoundingBox landing = new BoundingBox(tx - halfWidth, ty + 1.0E-5, tz - halfWidth,
-            tx + halfWidth, ty + height - 1.0E-5, tz + halfWidth);
-        BoundingBox lift = new BoundingBox(x - halfWidth, y + 1.0E-5, z - halfWidth,
-            x + halfWidth, topY + height - 1.0E-5, z + halfWidth);
+        BoundingBox swept = new BoundingBox(Math.min(x, tx) - halfWidth, topY + 1.0E-5, Math.min(z, tz) - halfWidth, Math.max(x, tx) + halfWidth,
+                topY + height - 1.0E-5, Math.max(z, tz) + halfWidth);
+        BoundingBox landing = new BoundingBox(tx - halfWidth, ty + 1.0E-5, tz - halfWidth, tx + halfWidth, ty + height - 1.0E-5, tz + halfWidth);
+        BoundingBox lift = new BoundingBox(x - halfWidth, y + 1.0E-5, z - halfWidth, x + halfWidth, topY + height - 1.0E-5, z + halfWidth);
         for (int bx = (int) Math.floor(swept.getMinX()); bx <= (int) Math.floor(swept.getMaxX()); bx++) {
             for (int bz = (int) Math.floor(swept.getMinZ()); bz <= (int) Math.floor(swept.getMaxZ()); bz++) {
                 if (!world.isChunkLoaded(bx >> 4, bz >> 4)) {
                     return false;
                 }
-                for (int by = Math.max(world.getMinHeight(), (int) Math.floor(Math.min(y, ty)) - 1);
-                     by <= Math.min(world.getMaxHeight() - 1, (int) Math.floor(swept.getMaxY())); by++) {
+                for (int by = Math.max(world.getMinHeight(), (int) Math.floor(Math.min(y, ty)) - 1); by <= Math.min(world.getMaxHeight() - 1,
+                        (int) Math.floor(swept.getMaxY())); by++) {
                     CollisionBlock block = collisionBlock(world, bx, by, bz);
                     var shapes = block.shapes();
                     if (!settings.crossable.contains(block.material())) {
                         BoundingBox blockBox = new BoundingBox(bx, by, bz, bx + 1, by + 1, bz + 1);
-                        if (blockBox.overlaps(swept) || blockBox.overlaps(landing) || blockBox.overlaps(lift)) return false;
+                        if (blockBox.overlaps(swept) || blockBox.overlaps(landing) || blockBox.overlaps(lift)) {
+                            return false;
+                        }
                     }
                     for (BoundingBox shape : shapes) {
                         if (shape.overlaps(swept) || shape.overlaps(landing) || shape.overlaps(lift)) {
@@ -681,13 +720,12 @@ public final class GameNpcController {
     }
 
     private boolean passage(Block block) {
-        return settings.openDoors() && settings.allowsPassage(block.getType())
-            && block.getBlockData() instanceof org.bukkit.block.data.Openable;
+        return settings.openDoors() && settings.allowsPassage(block.getType()) && block.getBlockData() instanceof org.bukkit.block.data.Openable;
     }
 
     private List<BoundingBox> shapes(Block block) {
-        // Evaluate the actual open geometry, including trapdoors' support and orientation.
-        // Planning never mutates blocks; steering opens only passages on the selected route.
+        // evaluate the actual open geometry, including trapdoors' support and orientation
+        // planning never mutates blocks; steering opens only passages on the selected route
         if (passage(block) && block.getBlockData() instanceof org.bukkit.block.data.Openable open) {
             open.setOpen(true);
             return List.copyOf(open.getCollisionShape(block.getLocation()).getBoundingBoxes());
@@ -699,24 +737,32 @@ public final class GameNpcController {
         int x = (int) Math.floor(position.getX() + dx);
         int z = (int) Math.floor(position.getZ() + dz);
         boolean changed = false;
-        for (int y = position.getBlockY(); y <= position.getBlockY()+1; y++) {
+        for (int y = position.getBlockY(); y <= position.getBlockY() + 1; y++) {
             Block block = position.getWorld().getBlockAt(x, y, z);
-            if (!passage(block) || !(block.getBlockData() instanceof org.bukkit.block.data.Openable open)) continue;
+            if (!passage(block) || !(block.getBlockData() instanceof org.bukkit.block.data.Openable open)) {
+                continue;
+            }
             changed = true;
             if (passageAction != null) {
                 passageAction.accept(npc.world().blockAt(new GameLocation(npc.world(), x, y, z)));
                 continue;
             }
-            if (open.isOpen()) continue;
+            if (open.isOpen()) {
+                continue;
+            }
             org.bukkit.Material type = block.getType();
             open.setOpen(true);
             block.setBlockData(open, true);
             npc.world().owner().timeManager().newTimer(80).onFinish(ignored -> {
-                if (!npc.isInCurrentWorld() || block.getType() != type || !(block.getBlockData() instanceof org.bukkit.block.data.Openable current)) return;
+                if (!npc.isInCurrentWorld() || block.getType() != type || !(block.getBlockData() instanceof org.bukkit.block.data.Openable current)) {
+                    return;
+                }
                 current.setOpen(false);
                 block.setBlockData(current, true);
             }).start();
         }
-        if (changed) clearCollisionShapes();
+        if (changed) {
+            clearCollisionShapes();
+        }
     }
 }

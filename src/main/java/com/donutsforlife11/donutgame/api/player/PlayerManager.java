@@ -17,7 +17,7 @@ import org.bukkit.entity.Player;
 import com.donutsforlife11.donutgame.Donutgame;
 import com.donutsforlife11.donutgame.api.event.GamePlayerLateJoinEvent;
 import com.donutsforlife11.donutgame.api.map.GameWorldHandle;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.ModuleLifecycleState;
 
 public final class PlayerManager {
@@ -28,7 +28,7 @@ public final class PlayerManager {
 
     public PlayerManager(GameModule module, Donutgame plugin) {
         this.module = module;
-        this.registry = new PlayerRegistry(module);
+        this.registry = new PlayerRegistry(module, plugin.moduleService());
         this.teleporter = new PlayerTeleporter(module, plugin);
     }
 
@@ -42,7 +42,7 @@ public final class PlayerManager {
         }
         List<CompletableFuture<Boolean>> joins = players.stream().map(player -> join(player, lateJoin)).toList();
         return CompletableFuture.allOf(joins.toArray(CompletableFuture[]::new))
-            .thenApply(ignored -> (int) joins.stream().filter(future -> Boolean.TRUE.equals(future.getNow(false))).count());
+                .thenApply(ignored -> (int) joins.stream().filter(future -> Boolean.TRUE.equals(future.getNow(false))).count());
     }
 
     CompletableFuture<Boolean> joinInitial(Player player) {
@@ -73,7 +73,7 @@ public final class PlayerManager {
             com.donutsforlife11.donutgame.internal.game.EntityCollisions.set(module.world(), player, module.world().playerCollisionsEnabled());
             GamePlayer gamePlayer = registry.get(player.getUniqueId());
             module.teamManager().syncPlayer(gamePlayer);
-            // RODO: Reconnects finish asynchronously too; let the game apply the same join policy after reattachment.
+            // reconnects finish asynchronously too; let the game apply the same join policy after reattachment
             boolean reconnect = !freshSession && (module.lifecycleState() == ModuleLifecycleState.COUNTDOWN || module.hasStarted());
             if (lateJoin && freshSession || reconnect) {
                 applyLateJoinDefaults(player, gamePlayer);
@@ -100,30 +100,26 @@ public final class PlayerManager {
             module.uiManager().clear(gamePlayer);
         }
         Location destination = teleporter.fallbackLocation(player.getWorld());
-        return teleporter.teleport(player, destination).whenComplete((teleported, throwable) ->
-            leavingPlayers.remove(player.getUniqueId())
-        ).thenApply(teleported -> {
-            if (!teleported) {
-                throw new IllegalStateException("Failed to teleport " + player.getName() + " out of game " + module.index() + ".");
-            }
-            // prepareForWorldExit() already ran before teleport. Do not apply the game
-            // snapshot again here: PlayerWorldStateService has just restored the
-            // destination world's state during PlayerChangedWorldEvent.
-            finishExit(player, gamePlayer);
-            module.log("Removed player " + player.getName() + " from game " + module.index() + ".");
-            return true;
-        });
+        return teleporter.teleport(player, destination).whenComplete((teleported, throwable) -> leavingPlayers.remove(player.getUniqueId()))
+                .thenApply(teleported -> {
+                    if (!teleported) {
+                        throw new IllegalStateException("Failed to teleport " + player.getName() + " out of game " + module.index() + ".");
+                    }
+                    // prepareForWorldExit() already ran before teleport Do not apply the game
+                    // snapshot again here: PlayerWorldStateService has just restored the
+                    // destination world's state during PlayerChangedWorldEvent
+                    finishExit(player, gamePlayer);
+                    module.log("Removed player " + player.getName() + " from game " + module.index() + ".");
+                    return true;
+                });
     }
 
     public CompletableFuture<Void> clear() {
-        List<CompletableFuture<Boolean>> leaves = registry.onlineBukkitPlayers().stream()
-            .map(this::leave)
-            .toList();
-        return CompletableFuture.allOf(leaves.toArray(CompletableFuture[]::new))
-            .thenRun(() -> {
-                module.uiManager().clear();
-                registry.clear();
-            });
+        List<CompletableFuture<Boolean>> leaves = registry.onlineBukkitPlayers().stream().map(this::leave).toList();
+        return CompletableFuture.allOf(leaves.toArray(CompletableFuture[]::new)).thenRun(() -> {
+            module.uiManager().clear();
+            registry.clear();
+        });
     }
 
     public void cleanupRuntimeState() {
@@ -144,8 +140,7 @@ public final class PlayerManager {
         if (player == null) {
             return false;
         }
-        return !leavingPlayers.contains(player.getUniqueId())
-            && ownsWorld(player.getWorld());
+        return !leavingPlayers.contains(player.getUniqueId()) && ownsWorld(player.getWorld());
     }
 
     public boolean ownsOffline(UUID uuid) {
@@ -264,9 +259,7 @@ public final class PlayerManager {
 
     private boolean acceptsPlayerRegistration() {
         ModuleLifecycleState state = module.lifecycleState();
-        return state == ModuleLifecycleState.LOADING
-            || state == ModuleLifecycleState.LOADED
-            || state == ModuleLifecycleState.COUNTDOWN
-            || state == ModuleLifecycleState.STARTED;
+        return state == ModuleLifecycleState.LOADING || state == ModuleLifecycleState.LOADED || state == ModuleLifecycleState.COUNTDOWN
+                || state == ModuleLifecycleState.STARTED;
     }
 }

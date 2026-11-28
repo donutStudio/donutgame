@@ -32,8 +32,6 @@ final class UnavailableSchematicService implements SchematicService {
 
     private IllegalStateException exception() {
         return new IllegalStateException(
-            "Schematic support is unavailable. Install a compatible FastAsyncWorldEdit/WorldEdit version, or use world-backed maps only.",
-            cause
-        );
+                "Schematic support is unavailable. Install a compatible FastAsyncWorldEdit/WorldEdit version, or use world-backed maps only.", cause);
     }
 }

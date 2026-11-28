@@ -23,39 +23,31 @@ import io.papermc.paper.plugin.bootstrap.PluginBootstrap;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
 
-/**
- * Exposes each module folder's data/<module-id>/ directory to Minecraft as a
- * private-to-the-module source pack. Minecraft itself still merges enabled
- * datapacks into global registries; GameData provides the module ownership
- * boundary used by module code.
- */
+// expose module data directories as packs; Minecraft still merges them into global registries
+// GameData enforces ownership when modules access those registries
 public final class DonutgameBootstrap implements PluginBootstrap {
     private static final Pattern MODULES_DIRECTORY_PATTERN = Pattern.compile("^\\s*modules_directory\\s*:\\s*['\"]?([^'\"#]+)");
     private static final Pattern RUNTIME_DIRECTORY_PATTERN = Pattern.compile("^\\s*runtime_directory\\s*:\\s*['\"]?([^'\"#]+)");
     private static final Pattern MODULE_ID_PATTERN = Pattern.compile("^\\s*id\\s*:\\s*['\"]?([a-z0-9._-]+)['\"]?\\s*(?:#.*)?$");
     private static final String INTERNAL_PACK_METADATA = """
-        {
-          "pack": {
-            "description": "Internal Donutgame module data",
-            "min_format": [107, 1],
-            "max_format": [107, 1]
-          }
-        }
-        """;
+            {
+              "pack": {
+                "description": "Internal Donutgame module data",
+                "min_format": [107, 1],
+                "max_format": [107, 1]
+              }
+            }
+            """;
 
     @Override
     public void bootstrap(BootstrapContext context) {
-        context.getLifecycleManager().registerEventHandler(LifecycleEvents.DATAPACK_DISCOVERY, event ->
-            discoverModuleDatapacks(context, event.registrar())
-        );
+        context.getLifecycleManager().registerEventHandler(LifecycleEvents.DATAPACK_DISCOVERY, event -> discoverModuleDatapacks(context, event.registrar()));
     }
 
     private void discoverModuleDatapacks(BootstrapContext context, DatapackRegistrar registrar) {
         Path dataDirectory = context.getDataDirectory();
         Path modulesFolder = dataDirectory.resolve(readConfigValue(dataDirectory, MODULES_DIRECTORY_PATTERN, "modules")).normalize();
-        Path datapacksFolder = dataDirectory.resolve(readConfigValue(dataDirectory, RUNTIME_DIRECTORY_PATTERN, ".runtime"))
-            .resolve("datapacks")
-            .normalize();
+        Path datapacksFolder = dataDirectory.resolve(readConfigValue(dataDirectory, RUNTIME_DIRECTORY_PATTERN, ".runtime")).resolve("datapacks").normalize();
         try {
             deleteDirectory(datapacksFolder);
         } catch (IOException exception) {
@@ -67,11 +59,8 @@ public final class DonutgameBootstrap implements PluginBootstrap {
         }
 
         try (Stream<Path> files = Files.walk(modulesFolder)) {
-            for (Path moduleJar : files
-                .filter(Files::isRegularFile)
-                .filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
-                .sorted()
-                .toList()) {
+            for (Path moduleJar : files.filter(Files::isRegularFile).filter(path -> path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".jar"))
+                    .sorted().toList()) {
                 discoverPack(context, registrar, modulesFolder, datapacksFolder, moduleJar);
             }
         } catch (IOException exception) {
@@ -85,12 +74,8 @@ public final class DonutgameBootstrap implements PluginBootstrap {
             return fallback;
         }
         try (Stream<String> lines = Files.lines(config)) {
-            return lines.map(pattern::matcher)
-                .filter(Matcher::find)
-                .map(matcher -> matcher.group(1).trim())
-                .findFirst()
-                .filter(value -> !value.isBlank())
-                .orElse(fallback);
+            return lines.map(pattern::matcher).filter(Matcher::find).map(matcher -> matcher.group(1).trim()).findFirst().filter(value -> !value.isBlank())
+                    .orElse(fallback);
         } catch (IOException exception) {
             return fallback;
         }
@@ -109,11 +94,8 @@ public final class DonutgameBootstrap implements PluginBootstrap {
             if (!extractDatapack(directory, packFolder, moduleId)) {
                 return;
             }
-            var discovered = registrar.discoverPack(packFolder, packId, configurer -> configurer
-                .title(Component.text("Donutgame " + moduleId))
-                .autoEnableOnServerStart(true)
-                .position(false, Datapack.Position.TOP)
-            );
+            var discovered = registrar.discoverPack(packFolder, packId, configurer -> configurer.title(Component.text("Donutgame " + moduleId))
+                    .autoEnableOnServerStart(true).position(false, Datapack.Position.TOP));
             if (discovered != null) {
                 try {
                     cacheBootstrapTitle(discovered, "Donutgame " + moduleId);
@@ -127,15 +109,16 @@ public final class DonutgameBootstrap implements PluginBootstrap {
         }
     }
 
-    private static void cacheBootstrapTitle(io.papermc.paper.datapack.DiscoveredDatapack discovered, String text)
-        throws ReflectiveOperationException {
-        // RODO: Paper 26.2 wraps titles lazily, but Pack.equals converts them before CraftRegistry exists.
-        // TODO: Cache a native literal for this plain title; remove this workaround when upstream fixes bootstrap conversion.
+    private static void cacheBootstrapTitle(io.papermc.paper.datapack.DiscoveredDatapack discovered, String text) throws ReflectiveOperationException {
+        // paper 26.2 wraps titles lazily, but Pack.equals converts them before CraftRegistry exists
+        // TODO: cache a native literal for this plain title; remove this workaround when upstream fixes bootstrap conversion
         var packField = discovered.getClass().getDeclaredField("pack");
         packField.setAccessible(true);
         Object pack = packField.get(discovered);
         Object title = pack.getClass().getMethod("getTitle").invoke(pack);
-        if (!title.getClass().getName().equals("io.papermc.paper.adventure.AdventureComponent")) return;
+        if (!title.getClass().getName().equals("io.papermc.paper.adventure.AdventureComponent")) {
+            return;
+        }
         Class<?> component = Class.forName("net.minecraft.network.chat.Component");
         Object literal = component.getMethod("literal", String.class).invoke(null, text);
         var vanilla = title.getClass().getDeclaredField("vanilla");
@@ -165,12 +148,16 @@ public final class DonutgameBootstrap implements PluginBootstrap {
 
     private boolean extractDatapack(Path directory, Path packFolder, String moduleId) throws IOException {
         Path data = ModuleFiles.resolve(directory, "data");
-        if (!Files.isDirectory(data)) return false;
+        if (!Files.isDirectory(data)) {
+            return false;
+        }
         List<Path> dataFiles;
         try (Stream<Path> files = Files.walk(data)) {
             dataFiles = files.filter(Files::isRegularFile).sorted().toList();
         }
-        if (dataFiles.isEmpty()) return false;
+        if (dataFiles.isEmpty()) {
+            return false;
+        }
         for (Path file : dataFiles) {
             String relative = directory.relativize(file).toString().replace('\\', '/');
             validateOwnedNamespace(relative, moduleId);
@@ -191,9 +178,7 @@ public final class DonutgameBootstrap implements PluginBootstrap {
     private void validateOwnedNamespace(String entryName, String moduleId) throws IOException {
         String prefix = "data/" + moduleId + "/";
         if (!entryName.startsWith(prefix)) {
-            throw new IOException(
-                "Module '" + moduleId + "' may only contain datapack files under " + prefix + " (found " + entryName + ")."
-            );
+            throw new IOException("Module '" + moduleId + "' may only contain datapack files under " + prefix + " (found " + entryName + ").");
         }
     }
 

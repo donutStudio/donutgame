@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.Collection;
 
 import com.donutsforlife11.donutgame.api.map.GameLocation;
@@ -7,9 +9,10 @@ import com.donutsforlife11.donutgame.api.map.GameLocationHandle;
 import com.donutsforlife11.donutgame.api.map.GameWorld;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
 
-/** Shared checks at the points where a module supplies a scoped object. */
+// shared checks at the points where a module supplies a scoped object
 public final class GameScope {
-    private GameScope() {}
+    private GameScope() {
+    }
 
     public static void requireActive(GameModule module) {
         if (!module.acceptsLiveOperations()) {

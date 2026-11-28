@@ -26,16 +26,19 @@ import com.donutsforlife11.donutgame.api.entity.GameEntityBase;
 import com.donutsforlife11.donutgame.api.entity.GameEntityHandle;
 import com.donutsforlife11.donutgame.api.map.GameWorldHandle;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 
-/** Internal lifecycle, input and animation bridge. One ticker serves all NPCs. */
+// internal lifecycle, input and animation bridge One ticker serves all NPCs
 public final class GameNpcService implements Listener {
     private final Donutgame plugin;
     final Map<UUID, GameNpc> npcs = new HashMap<>();
     private final Map<UUID, Rotation> rotations = new HashMap<>();
-    private record ChunkKey(org.bukkit.World world, int x, int z) { }
+
+    private record ChunkKey(org.bukkit.World world, int x, int z) {
+    }
+
     private final Map<UUID, ChunkKey> npcChunks = new HashMap<>();
     private final Map<ChunkKey, Integer> chunkUsers = new HashMap<>();
     private GameNpc[] tickNpcs = new GameNpc[0];
@@ -57,17 +60,19 @@ public final class GameNpcService implements Listener {
                 npcSnapshotDirty = false;
             }
             GameNpc[] current = tickNpcs;
-            // Rotate priority so automatic path retries cannot starve later NPCs.
-            int start = current.length == 0 ? 0 : Math.floorMod(tickStart++,current.length);
+            // rotate priority so automatic path retries cannot starve later NPCs
+            int start = current.length == 0 ? 0 : Math.floorMod(tickStart++, current.length);
             for (int index = 0; index < current.length; index++) {
-                GameNpc npc = current[(start+index)%current.length];
-                if (npcs.get(npc.uuid()) != npc) continue;
+                GameNpc npc = current[(start + index) % current.length];
+                if (npcs.get(npc.uuid()) != npc) {
+                    continue;
+                }
                 if (npc.isDead()) {
                     npc.discard();
                     continue;
                 }
                 retainChunk(npc);
-                // Jump requests are one-shot, rather than continuous bunny hopping.
+                // jump requests are one-shot, rather than continuous bunny hopping
                 npc.mannequin.setJumping(npc.jumpRequested);
                 npc.jumpRequested = false;
                 if (now % 100 == 0) {
@@ -83,8 +88,7 @@ public final class GameNpcService implements Listener {
             }
             for (Rotation rotation : List.copyOf(rotations.values())) {
                 Entity entity = rotation.entity();
-                if (!entity.isValid() || GameEntityHandle.bukkitEntity(rotation.handle()) == null
-                    || !entity.getWorld().equals(rotation.world())) {
+                if (!entity.isValid() || GameEntityHandle.bukkitEntity(rotation.handle()) == null || !entity.getWorld().equals(rotation.world())) {
                     rotations.remove(entity.getUniqueId(), rotation);
                     continue;
                 }
@@ -110,7 +114,9 @@ public final class GameNpcService implements Listener {
             npc.discard();
         }
         rotations.clear();
-        for (ChunkKey chunk : chunkUsers.keySet()) chunk.world().removePluginChunkTicket(chunk.x(),chunk.z(),plugin);
+        for (ChunkKey chunk : chunkUsers.keySet()) {
+            chunk.world().removePluginChunkTicket(chunk.x(), chunk.z(), plugin);
+        }
         chunkUsers.clear();
         npcChunks.clear();
         tickNpcs = new GameNpc[0];
@@ -126,28 +132,37 @@ public final class GameNpcService implements Listener {
 
     private void retainChunk(GameNpc npc) {
         var position = npc.mannequin.getLocation();
-        var chunk = new ChunkKey(position.getWorld(),position.getBlockX() >> 4,position.getBlockZ() >> 4);
+        var chunk = new ChunkKey(position.getWorld(), position.getBlockX() >> 4, position.getBlockZ() >> 4);
         ChunkKey previous = npcChunks.get(npc.uuid());
-        if (chunk.equals(previous)) return;
-        // Acquire before releasing so crossing a chunk border never drops the NPC.
-        if (chunkUsers.merge(chunk,1,Integer::sum) == 1) chunk.world().addPluginChunkTicket(chunk.x(),chunk.z(),plugin);
-        npcChunks.put(npc.uuid(),chunk);
+        if (chunk.equals(previous)) {
+            return;
+        }
+        // acquire before releasing so crossing a chunk border never drops the NPC
+        if (chunkUsers.merge(chunk, 1, Integer::sum) == 1) {
+            chunk.world().addPluginChunkTicket(chunk.x(), chunk.z(), plugin);
+        }
+        npcChunks.put(npc.uuid(), chunk);
         releaseChunk(previous);
     }
 
     private void releaseChunk(ChunkKey chunk) {
-        if (chunk == null) return;
+        if (chunk == null) {
+            return;
+        }
         Integer count = chunkUsers.get(chunk);
-        if (count == null) return;
-        if (count > 1) chunkUsers.put(chunk,count-1);
-        else {
+        if (count == null) {
+            return;
+        }
+        if (count > 1) {
+            chunkUsers.put(chunk, count - 1);
+        } else {
             chunkUsers.remove(chunk);
-            chunk.world().removePluginChunkTicket(chunk.x(),chunk.z(),plugin);
+            chunk.world().removePluginChunkTicket(chunk.x(), chunk.z(), plugin);
         }
     }
 
     void unregister(GameNpc npc) {
-        npcs.remove(npc.uuid(),npc);
+        npcs.remove(npc.uuid(), npc);
         npcSnapshotDirty = true;
         rotations.remove(npc.uuid());
         releaseChunk(npcChunks.remove(npc.uuid()));
@@ -172,8 +187,8 @@ public final class GameNpcService implements Listener {
         } else {
             org.bukkit.Location start = entity.getLocation();
             float delta = (float) (yaw - start.getYaw() - 360.0 * Math.floor((yaw - start.getYaw() + 180.0) / 360.0));
-            rotations.put(entity.getUniqueId(), new Rotation(handle, entity, entity.getWorld(), start.getYaw(), start.getPitch(),
-                delta, pitch - start.getPitch(), Bukkit.getCurrentTick(), ticks));
+            rotations.put(entity.getUniqueId(), new Rotation(handle, entity, entity.getWorld(), start.getYaw(), start.getPitch(), delta,
+                    pitch - start.getPitch(), Bukkit.getCurrentTick(), ticks));
         }
     }
 
@@ -181,7 +196,7 @@ public final class GameNpcService implements Listener {
     public void onInteract(PlayerInteractEntityEvent event) {
         GameNpc npc = npcs.get(event.getRightClicked().getUniqueId());
         if (npc != null) {
-            event.setCancelled(true); // Owned NPCs do not use vanilla mannequin equipment swapping.
+            event.setCancelled(true); // owned NPCs do not use vanilla mannequin equipment swapping
             if (event.getHand() == EquipmentSlot.HAND) {
                 interact(npc, event.getPlayer(), false);
             }
@@ -214,7 +229,7 @@ public final class GameNpcService implements Listener {
         int cooldown = attack ? npc.attackCooldown() : npc.interactionCooldown();
         int now = Bukkit.getCurrentTick();
         Integer last = cooldowns.get(player.getUniqueId());
-        // AtEntity and Entity packets can describe the same click even with a zero cooldown.
+        // atEntity and Entity packets can describe the same click even with a zero cooldown
         if (last != null && now - last < Math.max(1, cooldown)) {
             return;
         }
@@ -225,7 +240,7 @@ public final class GameNpcService implements Listener {
         }
     }
 
-    private record Rotation(GameEntityBase handle, Entity entity, org.bukkit.World world, float yaw, float pitch,
-                            float deltaYaw, float deltaPitch, int started, int ticks) {
+    private record Rotation(GameEntityBase handle, Entity entity, org.bukkit.World world, float yaw, float pitch, float deltaYaw, float deltaPitch, int started,
+            int ticks) {
     }
 }

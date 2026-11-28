@@ -24,7 +24,7 @@ import com.donutsforlife11.donutgame.api.entity.GameEntity;
 import com.donutsforlife11.donutgame.api.entity.GameEntityHandle;
 import com.donutsforlife11.donutgame.api.object.GameBlockType;
 import com.donutsforlife11.donutgame.api.object.GameEntityType;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 public final class GameWorld extends PaperWorldMethods {
@@ -161,24 +161,30 @@ public final class GameWorld extends PaperWorldMethods {
         return GameEntityHandle.create(this, dropped);
     }
 
-    /** Heightmap lookup; callers can test isChunkLoaded first to avoid chunk I/O. */
+    // heightmap lookup; callers can test isChunkLoaded first to avoid chunk I/O
     public GameLocation surfaceAt(int x, int z) {
-        return GameLocationHandle.create(this, requireWorld().getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(.5, 1, .5));
+        return GameLocationHandle.create(this,
+                requireWorld().getHighestBlockAt(x, z, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES).getLocation().add(.5, 1, .5));
     }
 
     public java.util.List<GameEntity> entities() {
-        return requireWorld().getEntities().stream().filter(e -> !(e instanceof org.bukkit.entity.Player))
-            .map(e -> GameEntityHandle.create(this, e)).toList();
+        return requireWorld().getEntities().stream().filter(e -> !(e instanceof org.bukkit.entity.Player)).map(e -> GameEntityHandle.create(this, e)).toList();
     }
 
-    /** Veto every proposed change before applying any of a native tree. */
-    public boolean generateTree(GameLocation location, java.util.Random random, org.bukkit.TreeType type,
-                                java.util.function.Predicate<GameBlock> canReplace) {
+    // veto every proposed change before applying any of a native tree
+    public boolean generateTree(GameLocation location, java.util.Random random, org.bukkit.TreeType type, java.util.function.Predicate<GameBlock> canReplace) {
         var proposed = new java.util.ArrayList<org.bukkit.block.BlockState>();
-        boolean success = requireWorld().generateTree(toBukkit(location), random, type,
-            (java.util.function.Predicate<org.bukkit.block.BlockState>) state -> { proposed.add(state); return false; });
-        if (!success || proposed.isEmpty() || proposed.stream().anyMatch(state -> !canReplace.test(blockAt(GameLocationHandle.create(this, state.getLocation()))))) return false;
-        for (var state : proposed) state.update(true, false);
+        boolean success = requireWorld().generateTree(toBukkit(location), random, type, (java.util.function.Predicate<org.bukkit.block.BlockState>) state -> {
+            proposed.add(state);
+            return false;
+        });
+        if (!success || proposed.isEmpty()
+                || proposed.stream().anyMatch(state -> !canReplace.test(blockAt(GameLocationHandle.create(this, state.getLocation()))))) {
+            return false;
+        }
+        for (var state : proposed) {
+            state.update(true, false);
+        }
         return true;
     }
 
@@ -198,9 +204,12 @@ public final class GameWorld extends PaperWorldMethods {
     }
 
     public GameEntity interaction(GameLocation location, float width, float height) {
-        if (!Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) throw new IllegalArgumentException("Invalid interaction size");
+        if (!Float.isFinite(width) || !Float.isFinite(height) || width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Invalid interaction size");
+        }
         var interaction = requireWorld().spawn(toBukkit(location), org.bukkit.entity.Interaction.class);
-        interaction.setInteractionWidth(width); interaction.setInteractionHeight(height);
+        interaction.setInteractionWidth(width);
+        interaction.setInteractionHeight(height);
         interaction.setResponsive(true);
         return GameEntityHandle.create(this, interaction);
     }
@@ -212,9 +221,11 @@ public final class GameWorld extends PaperWorldMethods {
         return GameEntityHandle.create(this, display);
     }
 
-    /** Preserves orientation and other properties of the displayed block. */
+    // preserves orientation and other properties of the displayed block
     public GameEntity blockDisplay(GameLocation location, BlockData block, float scale) {
-        if (!Float.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("Display scale must be positive.");
+        if (!Float.isFinite(scale) || scale <= 0) {
+            throw new IllegalArgumentException("Display scale must be positive.");
+        }
         Location target = toBukkit(location);
         var display = target.getWorld().spawn(target, org.bukkit.entity.BlockDisplay.class);
         display.setBlock(block.clone());
@@ -224,8 +235,8 @@ public final class GameWorld extends PaperWorldMethods {
         return GameEntityHandle.create(this, display);
     }
 
-    public <T> void particle(org.bukkit.Particle particle, GameLocation location, int count,
-                             double spreadX, double spreadY, double spreadZ, double speed, T data) {
+    public <T> void particle(org.bukkit.Particle particle, GameLocation location, int count, double spreadX, double spreadY, double spreadZ, double speed,
+            T data) {
         Location target = toBukkit(location);
         target.getWorld().spawnParticle(particle, target, count, spreadX, spreadY, spreadZ, speed, data);
     }
@@ -331,41 +342,48 @@ public final class GameWorld extends PaperWorldMethods {
         return world.isChunkLoaded(blockX >> 4, blockZ >> 4);
     }
 
-    /** Prepare and retain existing terrain until releasePreparedChunks; never generate missing chunks. */
+    // prepare and retain existing terrain until releasePreparedChunks; never generate missing chunks
     public java.util.concurrent.CompletableFuture<Void> loadChunks(java.util.List<GameRegion> regions) {
         var chunks = new java.util.HashSet<Long>();
         for (var region : regions) {
-            GameScope.requireLocation(this,region.min());
-            GameScope.requireLocation(this,region.max());
-            for (int x = region.min().blockX() >> 4; x <= region.max().blockX() >> 4; x++)
+            GameScope.requireLocation(this, region.min());
+            GameScope.requireLocation(this, region.max());
+            for (int x = region.min().blockX() >> 4; x <= region.max().blockX() >> 4; x++) {
                 for (int z = region.min().blockZ() >> 4; z <= region.max().blockZ() >> 4; z++) {
-                    chunks.add(((long)x << 32) | (z & 0xffffffffL));
-                    if (chunks.size() > 4096) throw new IllegalArgumentException("Chunk preparation exceeds 4096 chunks");
+                    chunks.add(((long) x << 32) | (z & 0xffffffffL));
+                    if (chunks.size() > 4096) {
+                        throw new IllegalArgumentException("Chunk preparation exceeds 4096 chunks");
+                    }
                 }
+            }
         }
         var pending = new java.util.ArrayList<java.util.concurrent.CompletableFuture<Void>>();
         long currentGeneration = generation;
         for (long key : chunks) {
             var future = new java.util.concurrent.CompletableFuture<Void>();
             pending.add(future);
-            requireWorld().getChunkAtAsync((int)(key >> 32),(int)key,false, chunk -> {
+            requireWorld().getChunkAtAsync((int) (key >> 32), (int) key, false, chunk -> {
                 try {
                     var world = requireBukkitWorld(currentGeneration);
                     if (chunk != null) {
-                        world.addPluginChunkTicket((int)(key >> 32),(int)key,JavaPlugin.getPlugin(Donutgame.class));
+                        world.addPluginChunkTicket((int) (key >> 32), (int) key, JavaPlugin.getPlugin(Donutgame.class));
                         preparationChunks.add(key);
                     }
                     future.complete(null);
+                } catch (RuntimeException failure) {
+                    future.completeExceptionally(failure);
                 }
-                catch (RuntimeException failure) { future.completeExceptionally(failure); }
             });
         }
         return java.util.concurrent.CompletableFuture.allOf(pending.toArray(java.util.concurrent.CompletableFuture[]::new));
     }
 
     public void releasePreparedChunks() {
-        if (bukkitWorld != null) for (long key : preparationChunks)
-            bukkitWorld.removePluginChunkTicket((int)(key >> 32),(int)key,JavaPlugin.getPlugin(Donutgame.class));
+        if (bukkitWorld != null) {
+            for (long key : preparationChunks) {
+                bukkitWorld.removePluginChunkTicket((int) (key >> 32), (int) key, JavaPlugin.getPlugin(Donutgame.class));
+            }
+        }
         preparationChunks.clear();
     }
 
@@ -379,18 +397,18 @@ public final class GameWorld extends PaperWorldMethods {
         }
         World world = requireWorld();
         switch (weather) {
-            case CLEAR -> {
-                world.setStorm(false);
-                world.setThundering(false);
-            }
-            case RAIN -> {
-                world.setStorm(true);
-                world.setThundering(false);
-            }
-            case THUNDER -> {
-                world.setStorm(true);
-                world.setThundering(true);
-            }
+        case CLEAR -> {
+            world.setStorm(false);
+            world.setThundering(false);
+        }
+        case RAIN -> {
+            world.setStorm(true);
+            world.setThundering(false);
+        }
+        case THUNDER -> {
+            world.setStorm(true);
+            world.setThundering(true);
+        }
         }
     }
 
@@ -492,25 +510,15 @@ public final class GameWorld extends PaperWorldMethods {
     private RegionBounds requireEditableRegion(GameRegion region) {
         requireRegion(region);
         World world = requireWorld();
-        RegionBounds bounds = new RegionBounds(
-            region.min().blockX(),
-            region.min().blockY(),
-            region.min().blockZ(),
-            region.max().blockX(),
-            region.max().blockY(),
-            region.max().blockZ()
-        );
+        RegionBounds bounds = new RegionBounds(region.min().blockX(), region.min().blockY(), region.min().blockZ(), region.max().blockX(),
+                region.max().blockY(), region.max().blockZ());
         if (bounds.minY() < world.getMinHeight() || bounds.maxY() >= world.getMaxHeight()) {
-            throw new IllegalArgumentException(
-                "Region Y bounds " + bounds.minY() + ".." + bounds.maxY()
-                    + " are outside world height " + world.getMinHeight() + ".." + (world.getMaxHeight() - 1) + "."
-            );
+            throw new IllegalArgumentException("Region Y bounds " + bounds.minY() + ".." + bounds.maxY() + " are outside world height " + world.getMinHeight()
+                    + ".." + (world.getMaxHeight() - 1) + ".");
         }
         long volume = bounds.volume();
         if (volume > worldEditBlockLimit) {
-            throw new IllegalArgumentException(
-                "World edit touches " + volume + " blocks, above the configured limit of " + worldEditBlockLimit + "."
-            );
+            throw new IllegalArgumentException("World edit touches " + volume + " blocks, above the configured limit of " + worldEditBlockLimit + ".");
         }
         return bounds;
     }
@@ -522,9 +530,7 @@ public final class GameWorld extends PaperWorldMethods {
     }
 
     private boolean sameBlock(GameLocation left, GameLocation right) {
-        return left.blockX() == right.blockX()
-            && left.blockY() == right.blockY()
-            && left.blockZ() == right.blockZ();
+        return left.blockX() == right.blockX() && left.blockY() == right.blockY() && left.blockZ() == right.blockZ();
     }
 
     private record RegionBounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {

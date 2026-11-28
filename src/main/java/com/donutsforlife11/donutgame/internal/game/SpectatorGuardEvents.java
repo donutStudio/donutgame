@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -41,16 +43,26 @@ public class SpectatorGuardEvents implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onCommandGameMode(org.bukkit.event.player.PlayerGameModeChangeEvent event) {
-        if (!event.getCause().name().equals("COMMAND")) return;
+        if (!event.getCause().name().equals("COMMAND")) {
+            return;
+        }
         var game = moduleService.getGameOfPlayer(event.getPlayer());
-        if (game == null) return;
+        if (game == null) {
+            return;
+        }
         var player = PlayerManagerHandle.getPlayer(game.playerManager(), event.getPlayer());
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         var mode = event.getNewGameMode();
         org.bukkit.Bukkit.getScheduler().runTask(org.bukkit.plugin.java.JavaPlugin.getPlugin(com.donutsforlife11.donutgame.Donutgame.class), () -> {
-            if (!game.acceptsLiveOperations() || !player.isOnline()) return;
+            if (!game.acceptsLiveOperations() || !player.isOnline()) {
+                return;
+            }
             player.setSpectator(mode == org.bukkit.GameMode.SPECTATOR);
-            if (mode != org.bukkit.GameMode.SPECTATOR) player.setGameMode(mode);
+            if (mode != org.bukkit.GameMode.SPECTATOR) {
+                player.setGameMode(mode);
+            }
         });
     }
 
@@ -159,7 +171,9 @@ public class SpectatorGuardEvents implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void preventDamage(EntityDamageEvent event) {
-        if (!(event.getEntity() instanceof Player player)) return;
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
         var game = moduleService.getGameOfPlayer(player);
         GamePlayer protectedPlayer = game == null ? null : PlayerManagerHandle.getPlayer(game.playerManager(), player);
         if (protectedPlayer != null && (protectedPlayer.isSpectator() || protectedPlayer.isInvulnerable())) {
@@ -199,8 +213,7 @@ public class SpectatorGuardEvents implements Listener {
     }
 
     private boolean isHotbarSelection(InventoryClickEvent event) {
-        return event.getClick() == ClickType.NUMBER_KEY
-            || event.getAction() == InventoryAction.HOTBAR_SWAP;
+        return event.getClick() == ClickType.NUMBER_KEY || event.getAction() == InventoryAction.HOTBAR_SWAP;
     }
 
     private GamePlayer spectator(Player player) {

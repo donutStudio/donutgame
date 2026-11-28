@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -60,19 +62,17 @@ public class GamePlayerConnectionEvents implements Listener {
         }
         GameModule game = moduleService.getOfflineGameOfPlayer(event.getPlayer().getUniqueId());
         if (game != null) {
-            PlayerManagerHandle.joinInitial(game.playerManager(), event.getPlayer()).exceptionally(throwable -> {
+            moduleService.joinGame(game.index(), java.util.List.of(event.getPlayer())).exceptionally(throwable -> {
                 game.logError("Failed to reattach player " + event.getPlayer().getName() + " after reconnect.", throwable);
-                return false;
+                return 0;
             });
         }
         scheduleSpectatorRefresh(event.getPlayer());
     }
 
     private void scheduleSpectatorRefresh(Player player) {
-        moduleService.plugin().getServer().getScheduler().runTask(
-            moduleService.plugin(),
-            () -> moduleService.plugin().spectatorService().refreshForViewer(player)
-        );
+        moduleService.plugin().getServer().getScheduler().runTask(moduleService.plugin(),
+                () -> moduleService.plugin().spectatorService().refreshForViewer(player));
     }
 
     @EventHandler
@@ -100,10 +100,7 @@ public class GamePlayerConnectionEvents implements Listener {
         if (player != null) {
             GamePlayerHandle.rememberVanillaDeath(player);
         }
-        pendingSpectatorRespawns.put(
-            event.getPlayer().getUniqueId(),
-            spectatorRespawnLocation(game, event.getPlayer(), player)
-        );
+        pendingSpectatorRespawns.put(event.getPlayer().getUniqueId(), spectatorRespawnLocation(game, event.getPlayer(), player));
     }
 
     @EventHandler

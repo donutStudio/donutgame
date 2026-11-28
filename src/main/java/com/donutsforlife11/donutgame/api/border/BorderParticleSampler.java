@@ -38,18 +38,8 @@ final class BorderParticleSampler {
         return points;
     }
 
-    private static void addFace(
-        List<Vector> points,
-        Set<GridCell> occupied,
-        double spacing,
-        int maximumParticles,
-        double minX,
-        double minY,
-        double minZ,
-        double maxX,
-        double maxY,
-        double maxZ
-    ) {
+    private static void addFace(List<Vector> points, Set<GridCell> occupied, double spacing, int maximumParticles, double minX, double minY, double minZ,
+            double maxX, double maxY, double maxZ) {
         double widthA = minX == maxX ? maxY - minY : maxX - minX;
         double widthB = minZ == maxZ ? maxY - minY : maxZ - minZ;
         double faceSpacing = Math.max(spacing, Math.sqrt(Math.max(1.0, widthA * widthB) / maximumParticles));
@@ -131,11 +121,7 @@ final class BorderParticleSampler {
 
     private record GridCell(long x, long y, long z) {
         static GridCell from(Vector point, double spacing) {
-            return new GridCell(
-                Math.round(point.getX() / spacing),
-                Math.round(point.getY() / spacing),
-                Math.round(point.getZ() / spacing)
-            );
+            return new GridCell(Math.round(point.getX() / spacing), Math.round(point.getY() / spacing), Math.round(point.getZ() / spacing));
         }
     }
 }

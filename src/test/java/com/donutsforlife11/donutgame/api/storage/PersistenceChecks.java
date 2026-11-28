@@ -11,12 +11,13 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
 import com.donutsforlife11.donutgame.internal.file.ModuleFiles;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameModuleDescriptor;
 import com.donutsforlife11.donutgame.internal.storage.StorageDatabase;
 
 public final class PersistenceChecks {
-    public record Stats(int level, Map<String, Integer> skills, List<String> achievements, UUID owner) {}
+    public record Stats(int level, Map<String, Integer> skills, List<String> achievements, UUID owner) {
+    }
 
     public static void main(String[] args) throws Exception {
         Path temporary = Files.createTempDirectory("donutgame-persistence-");
@@ -26,14 +27,17 @@ public final class PersistenceChecks {
             System.out.println("Passed storage persistence and module file checks.");
         } finally {
             try (var paths = Files.walk(temporary)) {
-                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) Files.delete(path);
+                for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
             }
         }
     }
 
     private static void storage(Path temporary) throws Exception {
         Path file = temporary.resolve("game/storage.db");
-        GameModule game = new GameModule() {};
+        GameModule game = new GameModule() {
+        };
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         Stats stats = new Stats(7, Map.of("mining", 4), List.of("survivor"), first);
         try (StorageDatabase database = new StorageDatabase(file)) {
@@ -48,12 +52,15 @@ public final class PersistenceChecks {
             check(storage.get("stats", Stats.class) == null, "Game and player scopes are isolated");
             check(storage.player(second).get("stats", Integer.class) == 42, "Player scopes are isolated");
             check(storage.player(first).get("stats", Stats.class).equals(stats), "Nested records and UUID values round trip");
-            for (int index = 0; index < 100; index++) storage.player(first).set("stats", stats);
+            for (int index = 0; index < 100; index++) {
+                storage.player(first).set("stats", stats);
+            }
             try (var db = DriverManager.getConnection("jdbc:sqlite:" + file);
-                 var query = db.createStatement(); var rows = query.executeQuery("SELECT count(*) FROM storage")) {
+                    var query = db.createStatement();
+                    var rows = query.executeQuery("SELECT count(*) FROM storage")) {
                 check(rows.next() && rows.getInt(1) == 3, "Repeated saves overwrite one row instead of accumulating keys");
             }
-            // A second active game instance shares this game-id database and sees committed changes.
+            // a second active game instance shares this game-id database and sees committed changes
             try (StorageDatabase concurrent = new StorageDatabase(file)) {
                 check(new GameStorage(game, concurrent).player(first).get("stats", Stats.class).equals(stats), "Simultaneous instances share committed values");
                 new GameStorage(game, concurrent).set("difficulty", "easy");
@@ -75,7 +82,8 @@ public final class PersistenceChecks {
             check(storage.player(second).contains("stats"), "Clearing one player preserves other players");
             check(storage.player(second).remove("stats"), "Deletion reports whether the key existed");
             try (var db = DriverManager.getConnection("jdbc:sqlite:" + file);
-                 var query = db.createStatement(); var rows = query.executeQuery("SELECT count(*) FROM storage")) {
+                    var query = db.createStatement();
+                    var rows = query.executeQuery("SELECT count(*) FROM storage")) {
                 check(rows.next() && rows.getInt(1) == 0, "Deletes leave no tombstones or empty scope records");
             }
         }
@@ -106,7 +114,7 @@ public final class PersistenceChecks {
         rejects(() -> ModuleFiles.resolve(directory, "/outside"));
         Path snapshot = ModuleFiles.snapshot(jar, temporary.resolve("module-jars"));
         byte[] originalSnapshot = Files.readAllBytes(snapshot);
-        try (var loader = new java.net.URLClassLoader(new java.net.URL[]{snapshot.toUri().toURL()}, null)) {
+        try (var loader = new java.net.URLClassLoader(new java.net.URL[] { snapshot.toUri().toURL() }, null)) {
             check(loader.getResource("config.yml") != null, "Snapshot loader opens its own jar index");
             Files.writeString(jar, "An upload overwrote the deployment jar while the server was running");
             try (var resource = loader.getResourceAsStream("config.yml")) {
@@ -114,10 +122,15 @@ public final class PersistenceChecks {
             }
             check(java.util.Arrays.equals(originalSnapshot, Files.readAllBytes(snapshot)), "Deployment changes cannot mutate the loaded module");
         }
-        try { ModuleFiles.snapshot(jar, temporary.resolve("module-jars")); throw new AssertionError("Invalid jar accepted"); }
-        catch (java.io.IOException expected) { }
+        try {
+            ModuleFiles.snapshot(jar, temporary.resolve("module-jars"));
+            throw new AssertionError("Invalid jar accepted");
+        } catch (java.io.IOException expected) {
+        }
         Path unsafe = temporary.resolve("unsafe.jar");
-        try (var output = new JarOutputStream(Files.newOutputStream(unsafe))) { entry(output, "../escaped.yml", "bad"); }
+        try (var output = new JarOutputStream(Files.newOutputStream(unsafe))) {
+            entry(output, "../escaped.yml", "bad");
+        }
         rejects(() -> ModuleFiles.seed(unsafe, directory));
         check(!Files.exists(temporary.resolve("escaped.yml")), "Unsafe archive paths cannot escape the game directory");
     }
@@ -128,12 +141,21 @@ public final class PersistenceChecks {
         output.closeEntry();
     }
 
-    private interface Action { void run() throws Exception; }
-    private static void rejects(Action action) throws Exception {
-        try { action.run(); throw new AssertionError("Expected invalid module path rejection"); }
-        catch (IllegalArgumentException expected) { /* expected */ }
+    private interface Action {
+        void run() throws Exception;
     }
+
+    private static void rejects(Action action) throws Exception {
+        try {
+            action.run();
+            throw new AssertionError("Expected invalid module path rejection");
+        } catch (IllegalArgumentException expected) {
+        }
+    }
+
     private static void check(boolean condition, String message) {
-        if (!condition) throw new AssertionError(message);
+        if (!condition) {
+            throw new AssertionError(message);
+        }
     }
 }

@@ -57,13 +57,11 @@ public class GameBorder {
         }
 
         GameLocation start = center;
-        centerTimer = manager.timeManager().newTimer(ticks)
-            .onTick(timer -> center = interpolate(start, end, timer.elapsedTicks() / (double) ticks))
-            .onFinish(timer -> {
-                center = end;
-                centerTimer = null;
-            })
-            .start();
+        centerTimer = manager.timeManager().newTimer(ticks).onTick(timer -> center = interpolate(start, end, timer.elapsedTicks() / (double) ticks))
+                .onFinish(timer -> {
+                    center = end;
+                    centerTimer = null;
+                }).start();
         return this;
     }
 
@@ -82,12 +80,10 @@ public class GameBorder {
 
         Vector start = dimensions.clone();
         dimensionsTimer = manager.timeManager().newTimer(ticks)
-            .onTick(timer -> setDimensionsNow(interpolate(start, end, timer.elapsedTicks() / (double) ticks)))
-            .onFinish(timer -> {
-                setDimensionsNow(end);
-                dimensionsTimer = null;
-            })
-            .start();
+                .onTick(timer -> setDimensionsNow(interpolate(start, end, timer.elapsedTicks() / (double) ticks))).onFinish(timer -> {
+                    setDimensionsNow(end);
+                    dimensionsTimer = null;
+                }).start();
         return this;
     }
 
@@ -108,9 +104,9 @@ public class GameBorder {
         }
 
         return switch (shape) {
-            case CUBOID -> Math.abs(x) <= radiusX && Math.abs(y) <= radiusY && Math.abs(z) <= radiusZ;
-            case CYLINDROID -> squared(x / radiusX) + squared(z / radiusZ) <= 1.0 && Math.abs(y) <= radiusY;
-            case ELLIPSOID -> squared(x / radiusX) + squared(y / radiusY) + squared(z / radiusZ) <= 1.0;
+        case CUBOID -> Math.abs(x) <= radiusX && Math.abs(y) <= radiusY && Math.abs(z) <= radiusZ;
+        case CYLINDROID -> squared(x / radiusX) + squared(z / radiusZ) <= 1.0 && Math.abs(y) <= radiusY;
+        case ELLIPSOID -> squared(x / radiusX) + squared(y / radiusY) + squared(z / radiusZ) <= 1.0;
         };
     }
 
@@ -201,9 +197,7 @@ public class GameBorder {
 
         for (int a = -2; a <= 2; a++) {
             for (int b = -2; b <= 2; b++) {
-                Vector sampleDirection = surface.clone()
-                    .add(tangentA.clone().multiply(a * spacing))
-                    .add(tangentB.clone().multiply(b * spacing));
+                Vector sampleDirection = surface.clone().add(tangentA.clone().multiply(a * spacing)).add(tangentB.clone().multiply(b * spacing));
                 if (sampleDirection.lengthSquared() < EPSILON) {
                     continue;
                 }
@@ -285,22 +279,12 @@ public class GameBorder {
     }
 
     private GameLocation interpolate(GameLocation start, GameLocation end, double progress) {
-        return new GameLocation(
-            start.world() == null ? end.world() : start.world(),
-            lerp(start.x(), end.x(), progress),
-            lerp(start.y(), end.y(), progress),
-            lerp(start.z(), end.z(), progress),
-            (float) lerp(start.yaw(), end.yaw(), progress),
-            (float) lerp(start.pitch(), end.pitch(), progress)
-        );
+        return new GameLocation(start.world() == null ? end.world() : start.world(), lerp(start.x(), end.x(), progress), lerp(start.y(), end.y(), progress),
+                lerp(start.z(), end.z(), progress), (float) lerp(start.yaw(), end.yaw(), progress), (float) lerp(start.pitch(), end.pitch(), progress));
     }
 
     private Vector interpolate(Vector start, Vector end, double progress) {
-        return new Vector(
-            lerp(start.getX(), end.getX(), progress),
-            lerp(start.getY(), end.getY(), progress),
-            lerp(start.getZ(), end.getZ(), progress)
-        );
+        return new Vector(lerp(start.getX(), end.getX(), progress), lerp(start.getY(), end.getY(), progress), lerp(start.getZ(), end.getZ(), progress));
     }
 
     private static double lerp(double start, double end, double progress) {

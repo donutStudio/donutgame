@@ -1,5 +1,7 @@
 package com.donutsforlife11.voidwars;
 
+import com.donutsforlife11.donutgame.api.item.InventoryLayouts;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -34,7 +36,7 @@ final class VoidWarsEvents {
     private final List<TimedLoot> itemDrops = new ArrayList<>();
     private final List<TimedLoot> chestFills = new ArrayList<>();
     private final List<BorderShrink> borderShrinks = new ArrayList<>();
-    private com.donutsforlife11.voidwars.InventoryLayouts layouts;
+    private InventoryLayouts layouts;
     private boolean layoutSaved;
 
     VoidWarsEvents(VoidWars game) {
@@ -42,7 +44,7 @@ final class VoidWarsEvents {
     }
 
     void load() {
-        layouts = new com.donutsforlife11.voidwars.InventoryLayouts(game, "kit");
+        layouts = new InventoryLayouts(game, "kit");
         itemDrops.clear();
         chestFills.clear();
         borderShrinks.clear();
@@ -76,29 +78,31 @@ final class VoidWarsEvents {
             }
         }
         if (elapsed > 0 && !layoutSaved && itemDrops.stream().anyMatch(event -> event.ticks() == elapsed)) {
-            // RODO: Capture rearrangements before later loot can become confused with the starting kit.
+            // capture rearrangements before later loot can become confused with the starting kit
             layouts.saveAll();
             layoutSaved = true;
         }
         itemDrops.stream().filter(event -> event.ticks() == elapsed).forEach(event -> dropItems(event.lootTable()));
-        if (elapsed == 0) game.playerManager().getNonSpectators().forEach(layouts::prepare);
+        if (elapsed == 0) {
+            game.playerManager().getNonSpectators().forEach(layouts::prepare);
+        }
         chestFills.stream().filter(event -> event.ticks() == elapsed).forEach(event -> fillChests(event.lootTable()));
         borderShrinks.stream().filter(event -> event.ticks() == elapsed).forEach(event -> shrinkBorder(event.scale()));
     }
 
     int nextEventTicks() {
         int elapsed = game.roundTimer() == null ? 0 : game.roundTimer().elapsedTicks();
-        return allEventTicks().stream()
-            .filter(ticks -> ticks > elapsed)
-            .min(Integer::compareTo)
-            .map(ticks -> ticks - elapsed)
-            .orElse(0);
+        return allEventTicks().stream().filter(ticks -> ticks > elapsed).min(Integer::compareTo).map(ticks -> ticks - elapsed).orElse(0);
     }
 
     String nextEventLabel() {
         int elapsed = game.roundTimer() == null ? 0 : game.roundTimer().elapsedTicks();
-        if (elapsed < game.groundCollapseTicks) return "Ground Collapse";
-        if (elapsed < game.pvpTicks) return "PvP Enabling";
+        if (elapsed < game.groundCollapseTicks) {
+            return "Ground Collapse";
+        }
+        if (elapsed < game.pvpTicks) {
+            return "PvP Enabling";
+        }
         int nextTicks = Integer.MAX_VALUE;
         String label = "Waiting";
         for (TimedLoot event : itemDrops) {
@@ -177,11 +181,10 @@ final class VoidWarsEvents {
             block.setLootTable(lootTable, ThreadLocalRandom.current().nextLong());
         }
         if (game.roundTimer() != null && game.roundTimer().elapsedTicks() > 0) {
-            game.uiManager().subtitle(game.playerManager().getPlayers(), Component.empty()
-                .append(Component.text("! ", NamedTextColor.DARK_GREEN, TextDecoration.BOLD))
-                .append(Component.text("Chests Refilled", NamedTextColor.GREEN))
-                .append(Component.text(" !", NamedTextColor.DARK_GREEN, TextDecoration.BOLD))
-            );
+            game.uiManager().subtitle(game.playerManager().getPlayers(),
+                    Component.empty().append(Component.text("! ", NamedTextColor.DARK_GREEN, TextDecoration.BOLD))
+                            .append(Component.text("Chests Refilled", NamedTextColor.GREEN))
+                            .append(Component.text(" !", NamedTextColor.DARK_GREEN, TextDecoration.BOLD)));
             game.uiManager().playSound(game.playerManager().getPlayers(), GameSound.of(Sound.BLOCK_CHEST_OPEN).volume(1f).pitch(1.25f));
         }
     }
@@ -190,15 +193,13 @@ final class VoidWarsEvents {
         Collection<GameItem> items = lootTable.roll();
         for (GamePlayer player : game.playerManager().getPlayers()) {
             for (GameItem item : items) {
-                player.giveItem(item);
+                player.inventory().give(item);
             }
         }
         if (game.roundTimer() != null && game.roundTimer().elapsedTicks() > 0 && !items.isEmpty()) {
             for (GameItem item : items) {
-                game.uiManager().gameMessage(game.playerManager().getPlayers(), Component.text("Gave players ")
-                    .append(item.displayName())
-                    .append(Component.text(" x" + item.getAmount()))
-                );
+                game.uiManager().gameMessage(game.playerManager().getPlayers(),
+                        Component.text("Gave players ").append(item.displayName()).append(Component.text(" x" + item.getAmount())));
             }
             game.uiManager().playSound(game.playerManager().getPlayers(), GameSound.of(Sound.ENTITY_ITEM_PICKUP).volume(1f).pitch(0f));
         }
@@ -211,16 +212,13 @@ final class VoidWarsEvents {
         }
         Vector dimensions = border.dimensions();
         Vector target = dimensions.clone().multiply(Math.clamp(scale, 0.0, 1.0));
-        double maxChange = Math.max(
-            Math.abs(dimensions.getX() - target.getX()),
-            Math.max(Math.abs(dimensions.getY() - target.getY()), Math.abs(dimensions.getZ() - target.getZ()))
-        );
+        double maxChange = Math.max(Math.abs(dimensions.getX() - target.getX()),
+                Math.max(Math.abs(dimensions.getY() - target.getY()), Math.abs(dimensions.getZ() - target.getZ())));
         border.setDimensions(target, Math.max(1, (int) Math.ceil(maxChange / 0.015)));
-        game.uiManager().subtitle(game.playerManager().getPlayers(), Component.empty()
-            .append(Component.text("! ", NamedTextColor.DARK_RED, TextDecoration.BOLD))
-            .append(Component.text("Border Shrinking", NamedTextColor.RED))
-            .append(Component.text(" !", NamedTextColor.DARK_RED, TextDecoration.BOLD))
-        );
+        game.uiManager().subtitle(game.playerManager().getPlayers(),
+                Component.empty().append(Component.text("! ", NamedTextColor.DARK_RED, TextDecoration.BOLD))
+                        .append(Component.text("Border Shrinking", NamedTextColor.RED))
+                        .append(Component.text(" !", NamedTextColor.DARK_RED, TextDecoration.BOLD)));
         game.uiManager().playSound(game.playerManager().getPlayers(), GameSound.of(Sound.BLOCK_BEACON_AMBIENT).volume(0.9f).pitch(0.75f));
     }
 

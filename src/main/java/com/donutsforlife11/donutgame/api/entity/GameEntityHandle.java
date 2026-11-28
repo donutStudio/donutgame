@@ -11,10 +11,7 @@ import com.donutsforlife11.donutgame.api.map.GameWorldHandle;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.donutgame.api.player.GamePlayerHandle;
 
-/**
- * Internal bridge for framework code that must interoperate with Paper.
- * Game modules should use scoped entity operations instead.
- */
+// internal bridge for framework code that must interoperate with Paper Game modules should use scoped entity operations instead
 public final class GameEntityHandle {
     private GameEntityHandle() {
     }

@@ -24,8 +24,12 @@ dependencyResolutionManagement {
 rootProject.name = "Donutgame"
 
 file("modules").listFiles()
-    ?.filter { it.isDirectory && it.resolve("build.gradle.kts").isFile }
-    ?.sortedBy { it.name }
+    ?.filter {
+        it.isDirectory && it.resolve("build.gradle.kts").isFile
+    }
+    ?.sortedBy {
+        it.name
+    }
     ?.forEach { module ->
         include("modules:${module.name}")
     }

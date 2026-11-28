@@ -38,29 +38,36 @@ public final class GameBlock extends PaperBlockMethods {
         return world;
     }
 
-    public float hardness() { return block().getType().getHardness(); }
+    public float hardness() {
+        return block().getType().getHardness();
+    }
 
-    /** Vanilla tool speed, including item components/enchantments. */
+    // vanilla tool speed, including item components/enchantments
     public float toolDestroySpeed(com.donutsforlife11.donutgame.api.item.GameItem tool) {
         return tool == null ? 1 : block().getDestroySpeed(tool.copyBukkitItem());
     }
 
-    public boolean isContainer() { return block().getState() instanceof Container; }
+    public boolean isContainer() {
+        return block().getState() instanceof Container;
+    }
 
     public void addItems(java.util.List<com.donutsforlife11.donutgame.api.item.GameItem> items) {
         editState(Container.class, container -> {
-            for (var item : items) container.getSnapshotInventory().addItem(item.copyBukkitItem());
+            for (var item : items) {
+                container.getSnapshotInventory().addItem(item.copyBukkitItem());
+            }
         });
     }
 
-    /** Client crack overlay. A stable source id allows independent animations. */
+    // client crack overlay A stable source id allows independent animations
     public void showDamage(float progress, int sourceId, java.util.Collection<com.donutsforlife11.donutgame.api.player.GamePlayer> viewers) {
         var at = block().getLocation();
         for (var viewer : viewers) {
             com.donutsforlife11.donutgame.internal.game.GameScope.requirePlayer(world.owner(), viewer);
             var player = com.donutsforlife11.donutgame.api.player.GamePlayerHandle.bukkitPlayer(viewer);
-            if (player != null && player.getWorld() == at.getWorld() && player.getLocation().distanceSquared(at) < 4096)
+            if (player != null && player.getWorld() == at.getWorld() && player.getLocation().distanceSquared(at) < 4096) {
                 player.sendBlockDamage(at, Math.max(0, Math.min(1, progress)), sourceId);
+            }
         }
     }
 
@@ -73,11 +80,12 @@ public final class GameBlock extends PaperBlockMethods {
 
     public void destroy(boolean drops) {
         var block = block();
-        if (drops) block.breakNaturally();
-        else {
-            var center = block.getLocation().add(.5,.5,.5);
-            block.getWorld().playSound(center,block.getBlockData().getSoundGroup().getBreakSound(),1,1);
-            block.getWorld().spawnParticle(org.bukkit.Particle.BLOCK,center,12,.3,.3,.3,block.getBlockData());
+        if (drops) {
+            block.breakNaturally();
+        } else {
+            var center = block.getLocation().add(.5, .5, .5);
+            block.getWorld().playSound(center, block.getBlockData().getSoundGroup().getBreakSound(), 1, 1);
+            block.getWorld().spawnParticle(org.bukkit.Particle.BLOCK, center, 12, .3, .3, .3, block.getBlockData());
             block.setType(org.bukkit.Material.AIR, true);
         }
     }
@@ -114,15 +122,19 @@ public final class GameBlock extends PaperBlockMethods {
         editState(org.bukkit.block.Skull.class, skull -> skull.setPlayerProfile(profile));
     }
 
-    /** Scoped parts of a passage. Door halves are edited together; other openables have one part. */
+    // scoped parts of a passage Door halves are edited together; other openables have one part
     public java.util.List<GameBlock> passageParts() {
         var data = getBlockData();
-        if (!(data instanceof org.bukkit.block.data.Openable)) return java.util.List.of();
+        if (!(data instanceof org.bukkit.block.data.Openable)) {
+            return java.util.List.of();
+        }
         if (data instanceof org.bukkit.block.data.type.Door door) {
             var at = getLocation();
             int dy = door.getHalf() == org.bukkit.block.data.Bisected.Half.BOTTOM ? 1 : -1;
-            var other = world.blockAt(new GameLocation(world, at.x(), at.y()+dy, at.z()));
-            if (other.getType() == getType()) return java.util.List.of(this,other);
+            var other = world.blockAt(new GameLocation(world, at.x(), at.y() + dy, at.z()));
+            if (other.getType() == getType()) {
+                return java.util.List.of(this, other);
+            }
         }
         return java.util.List.of(this);
     }
@@ -142,14 +154,21 @@ public final class GameBlock extends PaperBlockMethods {
         setLootTable(lootTable, 0L);
     }
 
-    /** Assign an existing server loot table (including built-in Minecraft tables). */
+    // assign an existing server loot table (including built-in Minecraft tables)
     public void setLootTable(org.bukkit.NamespacedKey key, long seed) {
         var table = org.bukkit.Bukkit.getLootTable(Objects.requireNonNull(key, "key"));
-        if (table == null) throw new IllegalArgumentException("Unknown loot table: " + key);
+        if (table == null) {
+            throw new IllegalArgumentException("Unknown loot table: " + key);
+        }
         editState(BlockState.class, state -> {
-            if (!(state instanceof Lootable lootable)) throw new IllegalStateException("Block is not lootable");
-            if (state instanceof Container container) container.getSnapshotInventory().clear();
-            lootable.setLootTable(table); lootable.setSeed(seed);
+            if (!(state instanceof Lootable lootable)) {
+                throw new IllegalStateException("Block is not lootable");
+            }
+            if (state instanceof Container container) {
+                container.getSnapshotInventory().clear();
+            }
+            lootable.setLootTable(table);
+            lootable.setSeed(seed);
         });
     }
 

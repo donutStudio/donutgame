@@ -15,86 +15,141 @@ import com.donutsforlife11.microrush.*;
 import net.kyori.adventure.text.Component;
 
 public final class CrystalClash extends Microgame {
-    @Override public boolean beginOvertime() { return true; }
-    private final Map<UUID,Integer> crystals = new HashMap<>();
-    private boolean fighting;
-    private final Map<com.donutsforlife11.donutgame.api.map.GameLocation,org.bukkit.block.data.BlockData> barrierBlocks = new HashMap<>();
-    private void clearBarrier() {
-        barrierBlocks.forEach((at,data) -> game.world().setBlock(at,data));barrierBlocks.clear();
+    @Override
+    public boolean beginOvertime() {
+        return true;
     }
-    @Override public void stop() { clearBarrier();super.stop(); }
 
-    // RODO: Review text and string identifiers below before release.
-    public CrystalClash(MicroRush game, GameMap map) { super(game,map,"crystal_clash"); }
-    // RODO: Review text and string identifiers below before release.
-    @Override public void validate() { requirePoint("objective_a"); requirePoint("objective_b"); }
-    @Override public void start() {
-        game.team(0).setFriendlyFire(false); game.team(1).setFriendlyFire(false);
+    private final Map<UUID, Integer> crystals = new HashMap<>();
+    private boolean fighting;
+    private final Map<com.donutsforlife11.donutgame.api.map.GameLocation, org.bukkit.block.data.BlockData> barrierBlocks = new HashMap<>();
+
+    private void clearBarrier() {
+        barrierBlocks.forEach((at, data) -> game.world().setBlock(at, data));
+        barrierBlocks.clear();
+    }
+
+    @Override
+    public void stop() {
+        clearBarrier();
+        super.stop();
+    }
+
+    public CrystalClash(MicroRush game, GameMap map) {
+        super(game, map, "crystal_clash");
+    }
+
+    @Override
+    public void validate() {
+        requirePoint("objective_a");
+        requirePoint("objective_b");
+    }
+
+    @Override
+    public void start() {
+        game.team(0).setFriendlyFire(false);
+        game.team(1).setFriendlyFire(false);
         game.world().gamerules().pvp(false);
-        // RODO: Review text and string identifiers below before release.
-        int defense = Math.max(0,game.config().getInt("microgames.crystal_clash.defense_time",30));
-        // TODO: Review text and string identifiers below before release.
-        game.uiManager().gameMessage(game.playerManager().getPlayers(),Component.text(defense + " seconds to build your defenses!"));
-        // RODO: Review text and string identifiers below before release.
-        for (String barrier : List.of("objective_c","objective_d")) {
+
+        int defense = Math.max(0, game.config().getInt("microgames.crystal_clash.defense_time", 30));
+
+        game.uiManager().gameMessage(game.playerManager().getPlayers(), Component.text(defense + " seconds to build your defenses!"));
+
+        for (String barrier : List.of("objective_c", "objective_d")) {
             var regions = new ArrayList<>(map.getRegions(barrier));
-            var points=map.getPoints(barrier);
-            if(regions.isEmpty() && points.size()>=2) {
-                var first=points.getFirst();var last=points.getLast();
-                regions.add(new com.donutsforlife11.donutgame.api.map.GameRegion(first,new com.donutsforlife11.donutgame.api.map.GameLocation(last.world(),last.x(),Math.max(first.y(),last.y())+5,last.z())));
+            var points = map.getPoints(barrier);
+            if (regions.isEmpty() && points.size() >= 2) {
+                var first = points.getFirst();
+                var last = points.getLast();
+                regions.add(new com.donutsforlife11.donutgame.api.map.GameRegion(first,
+                        new com.donutsforlife11.donutgame.api.map.GameLocation(last.world(), last.x(), Math.max(first.y(), last.y()) + 5, last.z())));
             }
-            for(var region : regions) for(int x=region.min().blockX();x<=region.max().blockX();x++) for(int y=region.min().blockY();y<=region.max().blockY();y++) for(int z=region.min().blockZ();z<=region.max().blockZ();z++) {
-                var at=new com.donutsforlife11.donutgame.api.map.GameLocation(region.world(),x,y,z);
-                var block=game.world().blockAt(at);
-                if(!block.getType().isAir()) continue;
-                barrierBlocks.put(at,block.getBlockData());
-                block.setType(barrier.equals("objective_c") ? Material.RED_STAINED_GLASS : Material.BLUE_STAINED_GLASS);
+            for (var region : regions) {
+                for (int x = region.min().blockX(); x <= region.max().blockX(); x++) {
+                    for (int y = region.min().blockY(); y <= region.max().blockY(); y++) {
+                        for (int z = region.min().blockZ(); z <= region.max().blockZ(); z++) {
+                            var at = new com.donutsforlife11.donutgame.api.map.GameLocation(region.world(), x, y, z);
+                            var block = game.world().blockAt(at);
+                            if (!block.getType().isAir()) {
+                                continue;
+                            }
+                            barrierBlocks.put(at, block.getBlockData());
+                            block.setType(barrier.equals("objective_c") ? Material.RED_STAINED_GLASS : Material.BLUE_STAINED_GLASS);
+                        }
+                    }
+                }
             }
         }
-        after(defense*20, () -> {
+        after(defense * 20, () -> {
             fighting = true;
-            // RODO: Review text and string identifiers below before release.
+
             clearBarrier();
             game.world().gamerules().pvp(true);
-            // TODO: Review text and string identifiers below before release.
-            game.uiManager().gameMessage(game.playerManager().getPlayers(),Component.text("Defense period is now over! Fight!"));
-            for (int team = 0; team < 2; team++) regenerate(team);
+
+            game.uiManager().gameMessage(game.playerManager().getPlayers(), Component.text("Defense period is now over! Fight!"));
+            for (int team = 0; team < 2; team++) {
+                regenerate(team);
+            }
         });
     }
+
     private void regenerate(int team) {
-        // RODO: Review text and string identifiers below before release.
-        for (var point : map.getPoints(team==0 ? "objective_a" : "objective_b")) {
-            GameEntity crystal = game.world().summon(center(point),GameEntities.END_CRYSTAL);
-            crystal.setInvulnerable(false); crystal.setGlowing(true);
+
+        for (var point : map.getPoints(team == 0 ? "objective_a" : "objective_b")) {
+            GameEntity crystal = game.world().summon(center(point), GameEntities.END_CRYSTAL);
+            crystal.setInvulnerable(false);
+            crystal.setGlowing(true);
             crystal.setShowingBottom(false);
-            track(crystal); crystals.put(crystal.uuid(),team);
+            track(crystal);
+            crystals.put(crystal.uuid(), team);
         }
     }
-    @Override public void explosion(GameEvent<EntityExplodeEvent> event) {
+
+    @Override
+    public void explosion(GameEvent<EntityExplodeEvent> event) {
         Integer owner = crystals.remove(event.getEntity().uuid());
-        if (!fighting || owner == null) return;
+        if (!fighting || owner == null) {
+            return;
+        }
         game.score(1 - owner, false);
-        // RODO: Refill only the exhausted side when the round needs more points.
-        if (active() && crystals.values().stream().noneMatch(team -> team.equals(owner))) after(40, () -> regenerate(owner));
+        // refill only the exhausted side when the round needs more points
+        if (active() && crystals.values().stream().noneMatch(team -> team.equals(owner))) {
+            after(40, () -> regenerate(owner));
+        }
     }
 
-    @Override public void damage(GameEvent<EntityDamageEvent> event) {
-        if (!fighting) { event.setCancelled(true); return; }
+    @Override
+    public void damage(GameEvent<EntityDamageEvent> event) {
+        if (!fighting) {
+            event.setCancelled(true);
+            return;
+        }
         Integer owner = crystals.get(event.getEntity().uuid());
         GamePlayer attacker = event.getAttacker();
-        if (owner != null && attacker != null && (attacker.isSpectator() || owner == game.team(attacker))) event.setCancelled(true);
+        if (owner != null && attacker != null && (attacker.isSpectator() || owner == game.team(attacker))) {
+            event.setCancelled(true);
+        }
     }
-    @Override public void move(GameEvent<PlayerMoveEvent> event) {
+
+    @Override
+    public void move(GameEvent<PlayerMoveEvent> event) {
         super.move(event);
-        if (!fighting && otherSide(event.getPlayer(),event.getTo())) event.setTo(event.getFrom());
+        if (!fighting && otherSide(event.getPlayer(), event.getTo())) {
+            event.setTo(event.getFrom());
+        }
     }
-    @Override public void breakBlock(GameEvent<BlockBreakEvent> event) {
+
+    @Override
+    public void breakBlock(GameEvent<BlockBreakEvent> event) {
         String name = event.getBlock().getType().name();
-        // RODO: Review text and string identifiers below before release.
+
         event.setCancelled(!name.endsWith("_WOOL") && !name.equals("COBWEB"));
     }
-    @Override public void placeBlock(GameEvent<BlockPlaceEvent> event) {
-        // RODO: Review text and string identifiers below before release.
-        event.setCancelled(!map.getRegion("arena").contains(event.getBlockPlaced().getLocation()) || (!fighting && otherSide(event.getPlayer(),event.getBlockPlaced().getLocation())));
+
+    @Override
+    public void placeBlock(GameEvent<BlockPlaceEvent> event) {
+
+        event.setCancelled(!map.getRegion("arena").contains(event.getBlockPlaced().getLocation())
+                || (!fighting && otherSide(event.getPlayer(), event.getBlockPlaced().getLocation())));
     }
 }

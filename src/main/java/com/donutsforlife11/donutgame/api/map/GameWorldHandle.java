@@ -2,10 +2,7 @@ package com.donutsforlife11.donutgame.api.map;
 
 import org.bukkit.World;
 
-/**
- * Internal bridge for framework code that must interoperate with Paper.
- * Game modules should use {@link GameWorld}'s scoped API instead.
- */
+// internal bridge for framework code that must interoperate with Paper Game modules should use GameWorld's scoped API instead
 public final class GameWorldHandle {
     private GameWorldHandle() {
     }

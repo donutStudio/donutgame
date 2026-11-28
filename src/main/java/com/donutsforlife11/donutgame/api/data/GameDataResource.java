@@ -9,9 +9,7 @@ import java.nio.file.Files;
 import java.util.Objects;
 import com.donutsforlife11.donutgame.internal.file.ModuleFiles;
 
-/**
- * Read-only access to one file in a module's own datapack namespace.
- */
+// read-only access to one file in a module's own datapack namespace
 public final class GameDataResource {
     private final Path moduleDirectory;
     private final String namespace;

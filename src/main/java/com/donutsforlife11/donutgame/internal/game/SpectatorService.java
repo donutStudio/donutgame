@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.EnumSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,7 +111,7 @@ public class SpectatorService {
         try {
             viewer.listPlayer(player);
         } catch (IllegalArgumentException ignored) {
-            // Paper requires normal visibility here; PacketEvents handles hidden spectators when present.
+            // paper requires normal visibility here; PacketEvents handles hidden spectators when present
         }
     }
 
@@ -128,22 +130,13 @@ public class SpectatorService {
                 removeSelfSpectatorProfile(protocolManager, channel, player);
             }
             Component displayName = explicitPlayerListName(player);
-            PlayerInfo info = new PlayerInfo(
-                userProfile(player),
-                !spectator || !viewer.equals(player),
-                player.getPing(),
-                spectator && !viewer.equals(player) ? GameMode.SPECTATOR : packetGameMode(player),
-                viewer.equals(player) ? displayName : null,
-                null
-            );
+            PlayerInfo info = new PlayerInfo(userProfile(player), !spectator || !viewer.equals(player), player.getPing(),
+                    spectator && !viewer.equals(player) ? GameMode.SPECTATOR : packetGameMode(player), viewer.equals(player) ? displayName : null, null);
             EnumSet<Action> actions = EnumSet.of(Action.UPDATE_LISTED, Action.UPDATE_GAME_MODE, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME);
             if (!viewer.equals(player) || !spectator) {
                 actions.add(Action.ADD_PLAYER);
             }
-            protocolManager.sendPacket(channel, new WrapperPlayServerPlayerInfoUpdate(
-                actions,
-                List.of(info)
-            ));
+            protocolManager.sendPacket(channel, new WrapperPlayServerPlayerInfoUpdate(actions, List.of(info)));
             if (viewer.equals(player) && spectator) {
                 sendSelfSpectatorProfile(protocolManager, channel, player, displayName);
             }
@@ -154,18 +147,12 @@ public class SpectatorService {
     }
 
     private void sendSelfSpectatorProfile(ProtocolManager protocolManager, Object channel, Player player, Component displayName) {
-        PlayerInfo fakeInfo = new PlayerInfo(
-            userProfile(player, selfSpectatorProfileId(player)),
-            true,
-            player.getPing(),
-            GameMode.SPECTATOR,
-            displayName,
-            null
-        );
-        protocolManager.sendPacket(channel, new WrapperPlayServerPlayerInfoUpdate(
-            EnumSet.of(Action.ADD_PLAYER, Action.UPDATE_LISTED, Action.UPDATE_GAME_MODE, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME),
-            List.of(fakeInfo)
-        ));
+        PlayerInfo fakeInfo = new PlayerInfo(userProfile(player, selfSpectatorProfileId(player)), true, player.getPing(), GameMode.SPECTATOR, displayName,
+                null);
+        protocolManager.sendPacket(channel,
+                new WrapperPlayServerPlayerInfoUpdate(
+                        EnumSet.of(Action.ADD_PLAYER, Action.UPDATE_LISTED, Action.UPDATE_GAME_MODE, Action.UPDATE_LATENCY, Action.UPDATE_DISPLAY_NAME),
+                        List.of(fakeInfo)));
     }
 
     private void removeSelfSpectatorProfile(ProtocolManager protocolManager, Object channel, Player player) {
@@ -189,18 +176,18 @@ public class SpectatorService {
 
     private GameMode packetGameMode(Player player) {
         return switch (player.getGameMode()) {
-            case CREATIVE -> GameMode.CREATIVE;
-            case ADVENTURE -> GameMode.ADVENTURE;
-            case SPECTATOR -> GameMode.SPECTATOR;
-            case SURVIVAL -> GameMode.SURVIVAL;
+        case CREATIVE -> GameMode.CREATIVE;
+        case ADVENTURE -> GameMode.ADVENTURE;
+        case SPECTATOR -> GameMode.SPECTATOR;
+        case SURVIVAL -> GameMode.SURVIVAL;
         };
     }
 
     private Component explicitPlayerListName(Player player) {
         Component name = player.playerListName();
-        // Let the client apply scoreboard-team formatting when the tab name is
-        // just the vanilla username. The fake profile keeps this username, so
-        // the existing team entry can decorate it without a display override.
+        // let the client apply scoreboard-team formatting when the tab name is
+        // just the vanilla username The fake profile keeps this username, so
+        // the existing team entry can decorate it without a display override
         return Component.text(player.getName()).equals(name) ? null : name;
     }
 

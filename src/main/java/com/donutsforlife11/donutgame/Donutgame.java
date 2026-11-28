@@ -55,19 +55,10 @@ public final class Donutgame extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SpectatorGuardEvents(moduleService), this);
         getServer().getPluginManager().registerEvents(playerWorldStateService, this);
 
-        new CommandRegistrar(this, List.of(
-            new DonutgameCommand(this),
-            new MinigameCommand(fileService, moduleService),
-            new WorldTeleportCommand()
-        )).register();
+        new CommandRegistrar(this, List.of(new DonutgameCommand(this), new MinigameCommand(fileService, moduleService), new WorldTeleportCommand())).register();
 
-        getLogger().info(
-            "Donutgame enabled with "
-                + fileService.gameModules().size()
-                + " discovered module(s) and "
-                + fileService.gameMaps().size()
-                + " discovered map(s)."
-        );
+        getLogger().info("Donutgame enabled with " + fileService.gameModules().size() + " discovered module(s) and " + fileService.gameMaps().size()
+                + " discovered map(s).");
     }
 
     @Override

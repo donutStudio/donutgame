@@ -8,41 +8,28 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 import com.donutsforlife11.donutgame.Donutgame;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
+import com.donutsforlife11.donutgame.internal.game.ServerThread;
 
 final class PlayerTeleporter {
     private final GameModule module;
     private final Donutgame plugin;
+    private final ServerThread serverThread;
 
     PlayerTeleporter(GameModule module, Donutgame plugin) {
         this.module = module;
         this.plugin = plugin;
+        this.serverThread = new ServerThread(plugin);
     }
 
     CompletableFuture<Boolean> teleport(Player player, Location destination) {
-        CompletableFuture<Boolean> result = new CompletableFuture<>();
-        Runnable task = () -> {
-            try {
-                player.closeInventory();
-                player.teleportAsync(destination).whenComplete((teleported, throwable) ->
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (throwable != null) {
-                            result.completeExceptionally(throwable);
-                            return;
-                        }
-                        result.complete(Boolean.TRUE.equals(teleported));
-                    })
-                );
-            } catch (Throwable throwable) {
-                result.completeExceptionally(throwable);
+        return serverThread.call(() -> {
+            player.closeInventory();
+            if (!plugin.isEnabled()) {
+                return CompletableFuture.completedFuture(player.teleport(destination));
             }
-        };
-        if (Bukkit.isPrimaryThread()) {
-            task.run();
-        } else {
-            Bukkit.getScheduler().runTask(plugin, task);
-        }
-        return result;
+            return player.teleportAsync(destination);
+        }).thenCompose(teleport -> teleport).thenApplyAsync(Boolean.TRUE::equals, serverThread);
     }
 
     Location fallbackLocation(World currentWorld) {

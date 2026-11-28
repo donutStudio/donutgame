@@ -13,18 +13,8 @@ public final class GameRegion {
         GameLocationHandle.requireCurrent(first);
         GameLocationHandle.requireCurrent(second);
         world = regionWorld(first, second);
-        min = new GameLocation(
-            world,
-            Math.min(first.x(), second.x()),
-            Math.min(first.y(), second.y()),
-            Math.min(first.z(), second.z())
-        );
-        max = new GameLocation(
-            world,
-            Math.max(first.x(), second.x()),
-            Math.max(first.y(), second.y()),
-            Math.max(first.z(), second.z())
-        );
+        min = new GameLocation(world, Math.min(first.x(), second.x()), Math.min(first.y(), second.y()), Math.min(first.z(), second.z()));
+        max = new GameLocation(world, Math.max(first.x(), second.x()), Math.max(first.y(), second.y()), Math.max(first.z(), second.z()));
     }
 
     public GameWorld world() {
@@ -41,12 +31,7 @@ public final class GameRegion {
 
     public GameLocation center() {
         GameLocationHandle.requireCurrent(min);
-        return new GameLocation(
-            world,
-            (min.x() + max.x()) / 2.0,
-            (min.y() + max.y()) / 2.0,
-            (min.z() + max.z()) / 2.0
-        );
+        return new GameLocation(world, (min.x() + max.x()) / 2.0, (min.y() + max.y()) / 2.0, (min.z() + max.z()) / 2.0);
     }
 
     public boolean contains(GameLocation location) {
@@ -54,9 +39,8 @@ public final class GameRegion {
         if (world != null && location.world() != null && location.world() != world) {
             return false;
         }
-        return location.x() >= min.x() && location.x() <= max.x()
-            && location.y() >= min.y() && location.y() <= max.y()
-            && location.z() >= min.z() && location.z() <= max.z();
+        return location.x() >= min.x() && location.x() <= max.x() && location.y() >= min.y() && location.y() <= max.y() && location.z() >= min.z()
+                && location.z() <= max.z();
     }
 
     public double sizeX() {

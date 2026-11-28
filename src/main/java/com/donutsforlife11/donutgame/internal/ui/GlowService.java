@@ -406,10 +406,8 @@ public class GlowService {
         }
         byte flags = sharedFlags(entity);
         flags = glowing ? (byte) (flags | GLOWING_FLAG) : (byte) (flags & ~GLOWING_FLAG);
-        api.getProtocolManager().sendPacket(channel, new WrapperPlayServerEntityMetadata(
-            entity.getEntityId(),
-            List.of(new EntityData<>(0, EntityDataTypes.BYTE, flags))
-        ));
+        api.getProtocolManager().sendPacket(channel,
+                new WrapperPlayServerEntityMetadata(entity.getEntityId(), List.of(new EntityData<>(0, EntityDataTypes.BYTE, flags))));
     }
 
     private byte sharedFlags(Entity entity) {
@@ -445,22 +443,22 @@ public class GlowService {
             return null;
         }
         return switch (color.toString()) {
-            case "black" -> ChatColor.BLACK;
-            case "dark_blue" -> ChatColor.DARK_BLUE;
-            case "dark_green" -> ChatColor.DARK_GREEN;
-            case "dark_aqua" -> ChatColor.DARK_AQUA;
-            case "dark_red" -> ChatColor.DARK_RED;
-            case "dark_purple" -> ChatColor.DARK_PURPLE;
-            case "gold" -> ChatColor.GOLD;
-            case "gray" -> ChatColor.GRAY;
-            case "dark_gray" -> ChatColor.DARK_GRAY;
-            case "blue" -> ChatColor.BLUE;
-            case "green" -> ChatColor.GREEN;
-            case "aqua" -> ChatColor.AQUA;
-            case "red" -> ChatColor.RED;
-            case "light_purple" -> ChatColor.LIGHT_PURPLE;
-            case "yellow" -> ChatColor.YELLOW;
-            default -> ChatColor.WHITE;
+        case "black" -> ChatColor.BLACK;
+        case "dark_blue" -> ChatColor.DARK_BLUE;
+        case "dark_green" -> ChatColor.DARK_GREEN;
+        case "dark_aqua" -> ChatColor.DARK_AQUA;
+        case "dark_red" -> ChatColor.DARK_RED;
+        case "dark_purple" -> ChatColor.DARK_PURPLE;
+        case "gold" -> ChatColor.GOLD;
+        case "gray" -> ChatColor.GRAY;
+        case "dark_gray" -> ChatColor.DARK_GRAY;
+        case "blue" -> ChatColor.BLUE;
+        case "green" -> ChatColor.GREEN;
+        case "aqua" -> ChatColor.AQUA;
+        case "red" -> ChatColor.RED;
+        case "light_purple" -> ChatColor.LIGHT_PURPLE;
+        case "yellow" -> ChatColor.YELLOW;
+        default -> ChatColor.WHITE;
         };
     }
 

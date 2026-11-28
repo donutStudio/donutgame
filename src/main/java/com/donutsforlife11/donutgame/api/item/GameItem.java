@@ -20,8 +20,12 @@ public final class GameItem extends PaperItemMethods {
     public boolean hasFlag(String namespace, String name) {
         var key = new org.bukkit.NamespacedKey(namespace, name);
         var data = item.getPersistentDataContainer();
-        if (data.has(key, PersistentDataType.BYTE)) return data.get(key, PersistentDataType.BYTE) != 0;
-        if (data.has(key, PersistentDataType.INTEGER)) return data.get(key, PersistentDataType.INTEGER) != 0;
+        if (data.has(key, PersistentDataType.BYTE)) {
+            return data.get(key, PersistentDataType.BYTE) != 0;
+        }
+        if (data.has(key, PersistentDataType.INTEGER)) {
+            return data.get(key, PersistentDataType.INTEGER) != 0;
+        }
         return false;
     }
 
@@ -37,7 +41,7 @@ public final class GameItem extends PaperItemMethods {
         return new GameItem(material);
     }
 
-    /** Hunger points restored by this item's current food component. */
+    // hunger points restored by this item's current food component
     public int nutrition() {
         var food = item.getData(io.papermc.paper.datacomponent.DataComponentTypes.FOOD);
         return food == null ? 0 : food.nutrition();

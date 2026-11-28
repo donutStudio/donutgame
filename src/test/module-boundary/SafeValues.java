@@ -1,5 +1,6 @@
 // allow
 package fixture;
+
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.util.Vector;
@@ -10,6 +11,7 @@ import com.donutsforlife11.donutgame.api.entity.GameEntity;
 import com.donutsforlife11.donutgame.api.entity.GameEntityBase;
 import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
+
 class SafeValues {
     GameLocation move(GameEntity actor, GameEvent<PlayerMoveEvent> event) {
         Sound sound = Sound.UI_BUTTON_CLICK;

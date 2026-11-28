@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -81,11 +83,11 @@ public class SpectatorMenuEvents implements Listener {
             return;
         }
         switch (action) {
-            case NextPage next -> open(holder.team() == null ? mainMenu(viewer, next.page()) : teamMenu(viewer, holder.team(), next.page()));
-            case PreviousPage previous -> open(holder.team() == null ? mainMenu(viewer, previous.page()) : teamMenu(viewer, holder.team(), previous.page()));
-            case BackToMain ignored -> openMainMenu(viewer, 0);
-            case OpenTeam teamAction -> openTeamMenu(viewer, teamAction.team(), 0);
-            case TeleportToPlayer teleport -> teleportTo(viewer, teleport.player());
+        case NextPage next -> open(holder.team() == null ? mainMenu(viewer, next.page()) : teamMenu(viewer, holder.team(), next.page()));
+        case PreviousPage previous -> open(holder.team() == null ? mainMenu(viewer, previous.page()) : teamMenu(viewer, holder.team(), previous.page()));
+        case BackToMain ignored -> openMainMenu(viewer, 0);
+        case OpenTeam teamAction -> openTeamMenu(viewer, teamAction.team(), 0);
+        case TeleportToPlayer teleport -> teleportTo(viewer, teleport.player());
         }
     }
 
@@ -130,15 +132,8 @@ public class SpectatorMenuEvents implements Listener {
         return buildMenu(viewer, team, team.displayName(), entries, TEAM_MIN_ROWS, true, page);
     }
 
-    private MenuHolder buildMenu(
-        GamePlayer viewer,
-        GameTeam team,
-        Component title,
-        List<MenuAction> entries,
-        int minimumRows,
-        boolean reservedBottomRow,
-        int requestedPage
-    ) {
+    private MenuHolder buildMenu(GamePlayer viewer, GameTeam team, Component title, List<MenuAction> entries, int minimumRows, boolean reservedBottomRow,
+            int requestedPage) {
         int contentRows = Math.max(1, (entries.size() + ROW_SIZE - 1) / ROW_SIZE);
         boolean paged = reservedBottomRow ? contentRows > MAX_ROWS - 1 : contentRows > MAX_ROWS;
         int rows;
@@ -169,10 +164,12 @@ public class SpectatorMenuEvents implements Listener {
         }
         if (paged) {
             if (page > 0) {
-                holder.setAction(controlsRowStart, new PreviousPage(page - 1), namedItem(Material.ARROW, Component.text("Previous Page", NamedTextColor.YELLOW)));
+                holder.setAction(controlsRowStart, new PreviousPage(page - 1),
+                        namedItem(Material.ARROW, Component.text("Previous Page", NamedTextColor.YELLOW)));
             }
             if (page < pages - 1) {
-                holder.setAction(controlsRowStart + ROW_SIZE - 1, new NextPage(page + 1), namedItem(Material.ARROW, Component.text("Next Page", NamedTextColor.YELLOW)));
+                holder.setAction(controlsRowStart + ROW_SIZE - 1, new NextPage(page + 1),
+                        namedItem(Material.ARROW, Component.text("Next Page", NamedTextColor.YELLOW)));
             }
         }
         return holder;
@@ -190,9 +187,7 @@ public class SpectatorMenuEvents implements Listener {
     }
 
     private List<GameTeam> spectatableTeams(GamePlayer viewer) {
-        return viewer.spectatableTeams().stream()
-            .filter(team -> team != null && !team.allSpectators())
-            .toList();
+        return viewer.spectatableTeams().stream().filter(team -> team != null && !team.allSpectators()).toList();
     }
 
     private List<GamePlayer> spectatablePlayers(GamePlayer viewer) {
@@ -200,9 +195,7 @@ public class SpectatorMenuEvents implements Listener {
     }
 
     private List<GamePlayer> nonSpectatorPlayers(Collection<GamePlayer> players) {
-        return players.stream()
-            .filter(player -> GamePlayerHandle.bukkitPlayer(player) != null && !player.isSpectator())
-            .toList();
+        return players.stream().filter(player -> GamePlayerHandle.bukkitPlayer(player) != null && !player.isSpectator()).toList();
     }
 
     private GamePlayer spectator(Player player) {
@@ -219,9 +212,7 @@ public class SpectatorMenuEvents implements Listener {
         ItemStack item = new ItemStack(Material.PLAYER_HEAD);
         item.editMeta(SkullMeta.class, meta -> {
             meta.setOwningPlayer(GamePlayerHandle.bukkitPlayer(player));
-            meta.customName(
-                Component.text(player.name()).decoration(TextDecoration.ITALIC, false)
-            );
+            meta.customName(Component.text(player.name()).decoration(TextDecoration.ITALIC, false));
         });
         return item;
     }

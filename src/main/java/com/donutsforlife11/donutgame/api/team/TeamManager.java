@@ -34,24 +34,15 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
 public final class TeamManager implements Listener {
-    private static final List<ColoredTeamPreset> COLORED_TEAM_PRESETS = List.of(
-        new ColoredTeamPreset(NamedTextColor.RED, "Red"),
-        new ColoredTeamPreset(NamedTextColor.BLUE, "Blue"),
-        new ColoredTeamPreset(NamedTextColor.GREEN, "Green"),
-        new ColoredTeamPreset(NamedTextColor.YELLOW, "Yellow"),
-        new ColoredTeamPreset(NamedTextColor.LIGHT_PURPLE, "Pink"),
-        new ColoredTeamPreset(NamedTextColor.GOLD, "Gold"),
-        new ColoredTeamPreset(NamedTextColor.AQUA, "Aqua"),
-        new ColoredTeamPreset(NamedTextColor.DARK_GREEN, "Dark Green"),
-        new ColoredTeamPreset(NamedTextColor.DARK_PURPLE, "Purple"),
-        new ColoredTeamPreset(NamedTextColor.DARK_RED, "Dark Red"),
-        new ColoredTeamPreset(NamedTextColor.DARK_AQUA, "Dark Aqua"),
-        new ColoredTeamPreset(NamedTextColor.DARK_BLUE, "Dark Blue"),
-        new ColoredTeamPreset(NamedTextColor.GRAY, "Gray"),
-        new ColoredTeamPreset(NamedTextColor.DARK_GRAY, "Dark Gray"),
-        new ColoredTeamPreset(NamedTextColor.BLACK, "Black"),
-        new ColoredTeamPreset(NamedTextColor.WHITE, "White")
-    );
+    private static final List<ColoredTeamPreset> COLORED_TEAM_PRESETS = List.of(new ColoredTeamPreset(NamedTextColor.RED, "Red"),
+            new ColoredTeamPreset(NamedTextColor.BLUE, "Blue"), new ColoredTeamPreset(NamedTextColor.GREEN, "Green"),
+            new ColoredTeamPreset(NamedTextColor.YELLOW, "Yellow"), new ColoredTeamPreset(NamedTextColor.LIGHT_PURPLE, "Pink"),
+            new ColoredTeamPreset(NamedTextColor.GOLD, "Gold"), new ColoredTeamPreset(NamedTextColor.AQUA, "Aqua"),
+            new ColoredTeamPreset(NamedTextColor.DARK_GREEN, "Dark Green"), new ColoredTeamPreset(NamedTextColor.DARK_PURPLE, "Purple"),
+            new ColoredTeamPreset(NamedTextColor.DARK_RED, "Dark Red"), new ColoredTeamPreset(NamedTextColor.DARK_AQUA, "Dark Aqua"),
+            new ColoredTeamPreset(NamedTextColor.DARK_BLUE, "Dark Blue"), new ColoredTeamPreset(NamedTextColor.GRAY, "Gray"),
+            new ColoredTeamPreset(NamedTextColor.DARK_GRAY, "Dark Gray"), new ColoredTeamPreset(NamedTextColor.BLACK, "Black"),
+            new ColoredTeamPreset(NamedTextColor.WHITE, "White"));
 
     private final Donutgame plugin;
     private final PlayerManager playerManager;
@@ -91,8 +82,7 @@ public final class TeamManager implements Listener {
         }
         if (index < COLORED_TEAM_PRESETS.size()) {
             team.setDisplayName(Component.text(preset.label() + " Team", preset.color()));
-            team.setPrefix(Component.text(preset.label().toUpperCase(), preset.color(), TextDecoration.BOLD)
-                .append(Component.text(" ", preset.color())));
+            team.setPrefix(Component.text(preset.label().toUpperCase(), preset.color(), TextDecoration.BOLD).append(Component.text(" ", preset.color())));
         }
         return team;
     }

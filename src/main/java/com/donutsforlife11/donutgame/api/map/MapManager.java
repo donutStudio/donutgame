@@ -7,10 +7,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.bukkit.Location;
 import org.bukkit.World;
 
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.api.player.PlayerManagerHandle;
 import com.donutsforlife11.donutgame.internal.map.GameMapDescriptor.BackingType;
 import com.donutsforlife11.donutgame.internal.map.MapService;
+import com.donutsforlife11.donutgame.internal.map.MapOperationQueue;
+import com.donutsforlife11.donutgame.internal.game.GameScope;
 import com.donutsforlife11.donutgame.internal.map.WorldService;
 
 public final class MapManager {
@@ -18,13 +20,14 @@ public final class MapManager {
     private final MapService mapService;
     private final WorldService worldService;
     private volatile GameMap currentMap;
-    private volatile CompletableFuture<GameMap> pendingMapLoad;
+    private final MapOperationQueue operations;
     private final AtomicInteger worldLoadSequence = new AtomicInteger();
 
-    public MapManager(GameModule module, MapService mapService, WorldService worldService) {
+    public MapManager(GameModule module, MapService mapService, WorldService worldService, java.util.concurrent.Executor serverThread) {
         this.module = module;
         this.mapService = mapService;
         this.worldService = worldService;
+        this.operations = new MapOperationQueue(serverThread);
     }
 
     public GameMap mapFromId(String id) {
@@ -39,23 +42,21 @@ public final class MapManager {
 
     public CompletableFuture<GameMap> load(GameMap map) {
         Objects.requireNonNull(map, "map");
-        if (!module.acceptsLiveOperations()) {
-            return CompletableFuture.failedFuture(new IllegalStateException("Module is no longer active."));
-        }
-        if (pendingMapLoad != null && !pendingMapLoad.isDone()) {
-            return CompletableFuture.failedFuture(new IllegalStateException("A world load is already in progress."));
-        }
-        CompletableFuture<GameMap> future = loadMap(map);
-        pendingMapLoad = future;
-        return future;
+        return operations.submit(() -> {
+            GameScope.requireActive(module);
+            return loadMap(map);
+        });
     }
 
     public CompletableFuture<GameMap> resetMap() {
-        GameMap map = currentMap;
-        if (map == null) {
-            return CompletableFuture.failedFuture(new IllegalStateException("Cannot reset map before a map has been loaded."));
-        }
-        return load(map);
+        return operations.submit(() -> {
+            GameScope.requireActive(module);
+            GameMap map = currentMap;
+            if (map == null) {
+                return CompletableFuture.failedFuture(new IllegalStateException("Cannot reset map before a map has been loaded"));
+            }
+            return loadMap(map);
+        });
     }
 
     public CompletableFuture<GameMap> place(String id, GameLocation location, MapRotation rotation) {
@@ -67,6 +68,13 @@ public final class MapManager {
         Objects.requireNonNull(map, "map");
         Objects.requireNonNull(location, "location");
         Objects.requireNonNull(rotation, "rotation");
+        return operations.submit(() -> {
+            GameScope.requireActive(module);
+            return placeMap(map, location, rotation);
+        });
+    }
+
+    private CompletableFuture<GameMap> placeMap(GameMap map, GameLocation location, MapRotation rotation) {
         if (map.backingType() == BackingType.WORLD) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("World-backed maps cannot be placed into an existing world."));
         }
@@ -86,35 +94,29 @@ public final class MapManager {
         }
 
         Location bukkitLocation = origin.toBukkit(bukkitWorld);
-        return worldService.pasteSchematic(map.assetPath(), bukkitWorld, bukkitLocation, rotation)
-            .thenApply(metadata -> {
-                world.requireBukkitWorld(generation);
-                GameMap placement = map.placed(world, origin, rotation, metadata);
-                registerMapData(world, placement);
-                return placement;
-            });
+        return worldService.pasteSchematic(map.assetPath(), bukkitWorld, bukkitLocation, rotation).thenApply(metadata -> {
+            world.requireBukkitWorld(generation);
+            GameMap placement = map.placed(world, origin, rotation, metadata);
+            registerMapData(world, placement);
+            return placement;
+        });
     }
 
     public CompletableFuture<GameMap> whenReady() {
-        CompletableFuture<GameMap> future = pendingMapLoad;
-        if (future != null) {
-            return future;
-        }
-        GameMap map = currentMap;
-        return map == null
-            ? CompletableFuture.failedFuture(new IllegalStateException("Module did not set a map in beforeLoad(). Configure 'map', configure 'maps', or call mapManager().load(...)."))
-            : CompletableFuture.completedFuture(map);
+        return operations.whenReady().thenApply(ignored -> {
+            GameMap map = currentMap;
+            if (map == null) {
+                throw new IllegalStateException("Module did not set a map in beforeLoad(). Configure 'map', configure 'maps', or call mapManager().load(...)");
+            }
+            return map;
+        });
     }
 
     public CompletableFuture<Void> unloadWorld() {
-        CompletableFuture<GameMap> loading = pendingMapLoad;
-        CompletableFuture<Void> settled = loading == null ? CompletableFuture.completedFuture(null)
-            : loading.handle((ignored, failure) -> null);
-        return settled.thenCompose(ignored -> worldService.unloadModuleWorld(module)).thenRun(() -> {
+        return operations.submit(() -> worldService.unloadModuleWorld(module).thenRun(() -> {
             currentMap = null;
-            pendingMapLoad = null;
             module.world().clearMapData();
-        });
+        }));
     }
 
     public GameMap map() {
@@ -133,64 +135,53 @@ public final class MapManager {
         World oldWorld = GameWorldHandle.bukkitWorld(gameWorld);
         String worldName = oldWorld == null ? worldName() : reloadWorldName();
         module.log("Loading map " + map.id() + " into world " + worldName + ".");
-        return worldService.loadSlimeWorld(map.assetPath(), worldName)
-            .thenCompose(newWorld -> {
-                if (!module.acceptsLiveOperations()) {
-                    return worldService.unloadWorld(newWorld.getName()).thenCompose(ignored ->
-                        CompletableFuture.failedFuture(new IllegalStateException("Module stopped during world load.")));
-                }
-                module.borderManager().clear();
-                if (oldWorld != null) {
-                    PlayerManagerHandle.captureBeforeWorldSwap(module.playerManager());
-                }
-                GameWorldHandle.setBukkitWorld(gameWorld, newWorld);
-                GameMap placed = map.placed(gameWorld, new GameLocation(gameWorld, 0, 0, 0), MapRotation.DEG_0, null);
-                worldService.markWorldOwnedBy(module, newWorld);
-                gameWorld.clearMapData();
-                registerMapData(gameWorld, placed);
-                currentMap = placed;
-                CompletableFuture<Void> swapPlayers = oldWorld == null
-                    ? CompletableFuture.completedFuture(null)
-                    : worldService.movePlayers(oldWorld, newWorld);
-                return swapPlayers
-                    .handle((ignored, failure) -> failure)
-                    .thenCompose(moveFailure -> {
-                        CompletableFuture<Void> cleanup = oldWorld == null ? CompletableFuture.completedFuture(null)
-                            : worldService.unloadWorld(oldWorld.getName());
-                        return cleanup.handle((ignored, cleanupFailure) -> {
-                            if (moveFailure != null) {
-                                if (cleanupFailure != null) {
-                                    moveFailure.addSuppressed(cleanupFailure);
-                                }
-                                throw new java.util.concurrent.CompletionException(moveFailure);
-                            }
-                            if (cleanupFailure != null) {
-                                throw new java.util.concurrent.CompletionException(cleanupFailure);
-                            }
-                            return null;
-                        });
-                    })
-                    .thenApply(ignored -> {
-                        gameWorld.requireBukkitWorld();
-                        if (oldWorld != null) {
-                            PlayerManagerHandle.reattachAfterWorldSwap(module.playerManager());
+        return worldService.loadSlimeWorld(map.assetPath(), worldName).thenCompose(newWorld -> {
+            worldService.markWorldOwnedBy(module, newWorld);
+            if (!module.acceptsLiveOperations()) {
+                return worldService.unloadWorld(newWorld.getName())
+                        .thenCompose(ignored -> CompletableFuture.failedFuture(new IllegalStateException("Module stopped during world load.")));
+            }
+            module.borderManager().clear();
+            if (oldWorld != null) {
+                PlayerManagerHandle.captureBeforeWorldSwap(module.playerManager());
+            }
+            GameWorldHandle.setBukkitWorld(gameWorld, newWorld);
+            GameMap placed = map.placed(gameWorld, new GameLocation(gameWorld, 0, 0, 0), MapRotation.DEG_0, null);
+            gameWorld.clearMapData();
+            registerMapData(gameWorld, placed);
+            currentMap = placed;
+            CompletableFuture<Void> swapPlayers = oldWorld == null ? CompletableFuture.completedFuture(null) : worldService.movePlayers(oldWorld, newWorld);
+            return swapPlayers.handle((ignored, failure) -> failure).thenCompose(moveFailure -> {
+                CompletableFuture<Void> cleanup = oldWorld == null ? CompletableFuture.completedFuture(null) : worldService.unloadWorld(oldWorld.getName());
+                return cleanup.handle((ignored, cleanupFailure) -> {
+                    if (moveFailure != null) {
+                        if (cleanupFailure != null) {
+                            moveFailure.addSuppressed(cleanupFailure);
                         }
-                        module.log("Loaded map " + map.id() + " into world " + newWorld.getName() + ".");
-                        return placed;
-                    });
+                        throw new java.util.concurrent.CompletionException(moveFailure);
+                    }
+                    if (cleanupFailure != null) {
+                        throw new java.util.concurrent.CompletionException(cleanupFailure);
+                    }
+                    return null;
+                });
+            }).thenApply(ignored -> {
+                gameWorld.requireBukkitWorld();
+                if (oldWorld != null) {
+                    PlayerManagerHandle.reattachAfterWorldSwap(module.playerManager());
+                }
+                module.log("Loaded map " + map.id() + " into world " + newWorld.getName() + ".");
+                return placed;
             });
+        });
     }
 
     private void registerMapData(GameWorld world, GameMap map) {
-        map.points().forEach((name, points) -> points.forEach(point ->
-            world.addPoint(name, new GameLocation(world, point.x(), point.y(), point.z()))
-        ));
-        map.regions().forEach((name, regions) -> regions.forEach(region ->
-            world.addRegion(name, new GameRegion(
-                new GameLocation(world, region.min().x(), region.min().y(), region.min().z()),
-                new GameLocation(world, region.max().x(), region.max().y(), region.max().z())
-            ))
-        ));
+        map.points().forEach((name, points) -> points.forEach(point -> world.addPoint(name, new GameLocation(world, point.x(), point.y(), point.z()))));
+        map.regions()
+                .forEach((name, regions) -> regions
+                        .forEach(region -> world.addRegion(name, new GameRegion(new GameLocation(world, region.min().x(), region.min().y(), region.min().z()),
+                                new GameLocation(world, region.max().x(), region.max().y(), region.max().z())))));
     }
 
     private String worldName() {

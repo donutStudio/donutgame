@@ -23,7 +23,7 @@ import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
 
-/** A scoped, temporary mannequin. All NPC operations run on the server thread. */
+// a scoped, temporary mannequin All NPC operations run on the server thread
 public final class GameNpc extends GameEntity {
     final Mannequin mannequin;
     final long worldGeneration;
@@ -169,8 +169,13 @@ public final class GameNpc extends GameEntity {
         return attackCooldown;
     }
 
-    public void setPathfindingMode(PathfindingMode mode) { controller.setPathfindingMode(mode); }
-    public PathfindingMode pathfindingMode() { return controller.pathfindingMode(); }
+    public void setPathfindingMode(PathfindingMode mode) {
+        controller.setPathfindingMode(mode);
+    }
+
+    public PathfindingMode pathfindingMode() {
+        return controller.pathfindingMode();
+    }
 
     public GameNpcController controller() {
         return controller;
@@ -189,7 +194,7 @@ public final class GameNpc extends GameEntity {
 
     boolean isInCurrentWorld() {
         return world().owner().acceptsLiveOperations() && GameWorldHandle.generation(world()) == worldGeneration
-            && GameWorldHandle.bukkitWorld(world()) == mannequin.getWorld();
+                && GameWorldHandle.bukkitWorld(world()) == mannequin.getWorld();
     }
 
     void requireCurrentWorld() {

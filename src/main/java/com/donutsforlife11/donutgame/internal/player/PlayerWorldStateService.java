@@ -30,7 +30,7 @@ import com.donutsforlife11.donutgame.Donutgame;
 import com.donutsforlife11.donutgame.api.player.PlayerAttributeDefaults;
 
 public class PlayerWorldStateService implements Listener {
-    // Migration-only key from pre-memory-only spectator builds. New code never writes it.
+    // migration-only key from pre-memory-only spectator builds New code never writes it
     private static final String LEGACY_SPECTATOR_MARKER_KEY = "spectator_session";
 
     private final Donutgame plugin;
@@ -45,10 +45,9 @@ public class PlayerWorldStateService implements Listener {
     public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
         save(player, event.getFrom());
-        if (isolatedWorldIds.contains(event.getFrom().getUID())
-            && !isolatedWorldIds.contains(player.getWorld().getUID())) {
-            // Clean game-owned NBT before applying the destination snapshot, including
-            // external teleports and destinations this player has never visited.
+        if (isolatedWorldIds.contains(event.getFrom().getUID()) && !isolatedWorldIds.contains(player.getWorld().getUID())) {
+            // clean game-owned NBT before applying the destination snapshot, including
+            // external teleports and destinations this player has never visited
             applyEmptyGameState(player);
             player.setGameMode(GameMode.SURVIVAL);
         }
@@ -102,15 +101,15 @@ public class PlayerWorldStateService implements Listener {
             return;
         }
 
-        // The current spectator system is memory-only. This marker is recognized
-        // solely so servers upgrading from older builds can erase stale data.
+        // the current spectator system is memory-only This marker is recognized
+        // solely so servers upgrading from older builds can erase stale data
         boolean hadLegacySpectatorMarker = hasLegacySpectatorMarker(player);
         if (hadLegacySpectatorMarker) {
             player.getPersistentDataContainer().remove(legacySpectatorMarkerKey());
         }
 
-        // Game worlds are owned by GamePlayer. Never snapshot their transient Bukkit
-        // representation here or spectator overlays can become durable world state.
+        // game worlds are owned by GamePlayer Never snapshot their transient Bukkit
+        // representation here or spectator overlays can become durable world state
         if (isolatedWorldIds.contains(world.getUID())) {
             if (hadLegacySpectatorMarker) {
                 clearLeakedSpectatorOverlay(player);
@@ -121,24 +120,21 @@ public class PlayerWorldStateService implements Listener {
         if (hadLegacySpectatorMarker) {
             clearLeakedSpectatorOverlay(player);
         }
-        statesByPlayer.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>())
-            .put(world.getUID(), PlayerWorldState.capture(player));
+        statesByPlayer.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>()).put(world.getUID(), PlayerWorldState.capture(player));
     }
 
     private void restoreOrReset(Player player, World world) {
         if (player == null || world == null) {
             return;
         }
-        // Isolated game worlds never restore a PlayerWorldState snapshot. GamePlayer is
-        // the single authority for in-game player state, so always start from a clean base.
+        // isolated game worlds never restore a PlayerWorldState snapshot GamePlayer is
+        // the single authority for in-game player state, so always start from a clean base
         if (isolatedWorldIds.contains(world.getUID())) {
             applyEmptyGameState(player);
             player.updateInventory();
             return;
         }
-        PlayerWorldState state = statesByPlayer
-            .getOrDefault(player.getUniqueId(), Map.of())
-            .get(world.getUID());
+        PlayerWorldState state = statesByPlayer.getOrDefault(player.getUniqueId(), Map.of()).get(world.getUID());
         if (state != null) {
             state.apply(player, legacySpectatorMarkerKey());
             player.updateInventory();
@@ -236,41 +232,11 @@ public class PlayerWorldStateService implements Listener {
         return clone;
     }
 
-    private record PlayerWorldState(
-        GameMode gameMode,
-        ItemStack[] inventory,
-        ItemStack[] armor,
-        ItemStack[] extra,
-        int heldSlot,
-        ItemStack[] enderChest,
-        Collection<PotionEffect> effects,
-        Map<Attribute, AttributeState> attributes,
-        double health,
-        double absorption,
-        int food,
-        float saturation,
-        float exhaustion,
-        float exp,
-        int level,
-        int totalExp,
-        boolean invulnerable,
-        boolean invisible,
-        boolean canPickupItems,
-        boolean allowFlight,
-        boolean flying,
-        boolean sneaking,
-        boolean sprinting,
-        int fireTicks,
-        int freezeTicks,
-        float fallDistance,
-        int remainingAir,
-        int maximumAir,
-        int arrowsInBody,
-        int noDamageTicks,
-        int maximumNoDamageTicks,
-        int portalCooldown,
-        Location respawnLocation
-    ) {
+    private record PlayerWorldState(GameMode gameMode, ItemStack[] inventory, ItemStack[] armor, ItemStack[] extra, int heldSlot, ItemStack[] enderChest,
+            Collection<PotionEffect> effects, Map<Attribute, AttributeState> attributes, double health, double absorption, int food, float saturation,
+            float exhaustion, float exp, int level, int totalExp, boolean invulnerable, boolean invisible, boolean canPickupItems, boolean allowFlight,
+            boolean flying, boolean sneaking, boolean sprinting, int fireTicks, int freezeTicks, float fallDistance, int remainingAir, int maximumAir,
+            int arrowsInBody, int noDamageTicks, int maximumNoDamageTicks, int portalCooldown, Location respawnLocation) {
         static PlayerWorldState capture(Player player) {
             PlayerInventory inventory = player.getInventory();
             Map<Attribute, AttributeState> attributes = new HashMap<>();
@@ -280,41 +246,14 @@ public class PlayerWorldStateService implements Listener {
                     attributes.put(attribute, AttributeState.capture(instance));
                 }
             }
-            return new PlayerWorldState(
-                player.getGameMode(),
-                cloneItems(inventory.getStorageContents()),
-                cloneItems(inventory.getArmorContents()),
-                cloneItems(inventory.getExtraContents()),
-                inventory.getHeldItemSlot(),
-                cloneItems(player.getEnderChest().getContents()),
-                List.copyOf(player.getActivePotionEffects()),
-                attributes,
-                player.getHealth(),
-                player.getAbsorptionAmount(),
-                player.getFoodLevel(),
-                player.getSaturation(),
-                player.getExhaustion(),
-                player.getExp(),
-                player.getLevel(),
-                player.getTotalExperience(),
-                player.isInvulnerable(),
-                player.isInvisible(),
-                player.getCanPickupItems(),
-                player.getAllowFlight(),
-                player.isFlying(),
-                player.isSneaking(),
-                player.isSprinting(),
-                player.getFireTicks(),
-                player.getFreezeTicks(),
-                player.getFallDistance(),
-                player.getRemainingAir(),
-                player.getMaximumAir(),
-                player.getArrowsInBody(),
-                player.getNoDamageTicks(),
-                player.getMaximumNoDamageTicks(),
-                player.getPortalCooldown(),
-                player.getRespawnLocation() == null ? null : player.getRespawnLocation().clone()
-            );
+            return new PlayerWorldState(player.getGameMode(), cloneItems(inventory.getStorageContents()), cloneItems(inventory.getArmorContents()),
+                    cloneItems(inventory.getExtraContents()), inventory.getHeldItemSlot(), cloneItems(player.getEnderChest().getContents()),
+                    List.copyOf(player.getActivePotionEffects()), attributes, player.getHealth(), player.getAbsorptionAmount(), player.getFoodLevel(),
+                    player.getSaturation(), player.getExhaustion(), player.getExp(), player.getLevel(), player.getTotalExperience(), player.isInvulnerable(),
+                    player.isInvisible(), player.getCanPickupItems(), player.getAllowFlight(), player.isFlying(), player.isSneaking(), player.isSprinting(),
+                    player.getFireTicks(), player.getFreezeTicks(), player.getFallDistance(), player.getRemainingAir(), player.getMaximumAir(),
+                    player.getArrowsInBody(), player.getNoDamageTicks(), player.getMaximumNoDamageTicks(), player.getPortalCooldown(),
+                    player.getRespawnLocation() == null ? null : player.getRespawnLocation().clone());
         }
 
         void apply(Player player, NamespacedKey legacySpectatorMarkerKey) {

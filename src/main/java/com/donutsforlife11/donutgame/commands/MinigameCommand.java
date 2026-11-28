@@ -13,10 +13,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
-import com.donutsforlife11.donutgame.api.player.PlayerManagerHandle;
 import com.donutsforlife11.donutgame.internal.command.PluginCommand;
 import com.donutsforlife11.donutgame.internal.file.FileService;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameModuleDescriptor;
 import com.donutsforlife11.donutgame.internal.game.ModuleService;
 import com.mojang.brigadier.Command;
@@ -60,107 +59,71 @@ public class MinigameCommand implements PluginCommand {
 
     @Override
     public LiteralCommandNode<CommandSourceStack> node() {
-        return Commands.literal("minigame")
-            .then(loadCommand())
-            .then(joinCommand())
-            .then(leaveCommand())
-            .then(unloadCommand())
-            .then(lockCommand())
-            .then(unlockCommand())
-            .build();
+        return Commands.literal("minigame").then(loadCommand()).then(joinCommand()).then(leaveCommand()).then(unloadCommand()).then(lockCommand())
+                .then(unlockCommand()).build();
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> loadCommand() {
-        return Commands.literal("load")
-            .requires(source -> source.getSender().hasPermission(LOAD_PERMISSION))
-            .then(Commands.argument(GAME_ID_ARGUMENT, StringArgumentType.word())
-                .suggests((context, builder) -> {
+        return Commands.literal("load").requires(source -> source.getSender().hasPermission(LOAD_PERMISSION))
+                .then(Commands.argument(GAME_ID_ARGUMENT, StringArgumentType.word()).suggests((context, builder) -> {
                     fileService.gameModules().keySet().forEach(builder::suggest);
                     return builder.buildFuture();
-                })
-                .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), null, false))
-                .then(Commands.literal("lock")
-                    .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), null, true))
-                )
-                .then(Commands.argument(TARGETS_ARGUMENT, playerSelector())
-                    .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), null, false))
-                    .then(Commands.literal("lock")
-                        .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), null, true))
-                    )
-                    .then(Commands.argument(CONFIG_ARGUMENT, new InlineConfigArgument(this::suggestInlineConfig))
-                        .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), configOverride(context), false))
-                        .then(Commands.literal("lock")
-                            .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), configOverride(context), true))
-                        )
-                    )
-                )
-                .then(Commands.argument(CONFIG_ARGUMENT, new InlineConfigArgument(this::suggestInlineConfig))
-                    .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), configOverride(context), false))
-                    .then(Commands.literal("lock")
-                        .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), configOverride(context), true))
-                    )
-                )
-            );
+                }).executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), null, false))
+                        .then(Commands.literal("lock").executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), null, true)))
+                        .then(Commands.argument(TARGETS_ARGUMENT, playerSelector())
+                                .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), null, false))
+                                .then(Commands.literal("lock").executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), null, true)))
+                                .then(Commands.argument(CONFIG_ARGUMENT, new InlineConfigArgument(this::suggestInlineConfig))
+                                        .executes(context -> loadModule(context, selectedPlayersOrSelf(context, true), configOverride(context), false))
+                                        .then(Commands.literal("lock").executes(
+                                                context -> loadModule(context, selectedPlayersOrSelf(context, true), configOverride(context), true)))))
+                        .then(Commands.argument(CONFIG_ARGUMENT, new InlineConfigArgument(this::suggestInlineConfig))
+                                .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), configOverride(context), false))
+                                .then(Commands.literal("lock")
+                                        .executes(context -> loadModule(context, selectedPlayersOrSelf(context, false), configOverride(context), true)))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> joinCommand() {
-        return Commands.literal("join")
-            .requires(source -> source.getSender().hasPermission(JOIN_PERMISSION))
-            .then(Commands.argument("index", IntegerArgumentType.integer(0))
-                .suggests((context, builder) -> {
+        return Commands.literal("join").requires(source -> source.getSender().hasPermission(JOIN_PERMISSION))
+                .then(Commands.argument("index", IntegerArgumentType.integer(0)).suggests((context, builder) -> {
                     for (int index : moduleService.activeGames().keySet()) {
                         builder.suggest(index);
                     }
                     return builder.buildFuture();
-                })
-                .executes(context -> joinGame(context, selectedPlayersOrSelf(context, false)))
-                .then(Commands.argument(TARGETS_ARGUMENT, playerSelector())
-                    .executes(context -> joinGame(context, selectedPlayersOrSelf(context, true)))
-                )
-            );
+                }).executes(context -> joinGame(context, selectedPlayersOrSelf(context, false))).then(
+                        Commands.argument(TARGETS_ARGUMENT, playerSelector()).executes(context -> joinGame(context, selectedPlayersOrSelf(context, true)))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> leaveCommand() {
-        return Commands.literal("leave")
-            .requires(source -> source.getSender().hasPermission(LEAVE_PERMISSION))
-            .executes(context -> leaveGames(context.getSource().getSender(), selectedPlayersOrSelf(context, false)))
-            .then(Commands.argument(TARGETS_ARGUMENT, playerSelector())
-                .executes(context -> leaveGames(context.getSource().getSender(), selectedPlayersOrSelf(context, true)))
-            );
+        return Commands.literal("leave").requires(source -> source.getSender().hasPermission(LEAVE_PERMISSION))
+                .executes(context -> leaveGames(context.getSource().getSender(), selectedPlayersOrSelf(context, false)))
+                .then(Commands.argument(TARGETS_ARGUMENT, playerSelector())
+                        .executes(context -> leaveGames(context.getSource().getSender(), selectedPlayersOrSelf(context, true))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> unloadCommand() {
-        return Commands.literal("unload")
-            .requires(source -> source.getSender().hasPermission(UNLOAD_PERMISSION))
-            .then(Commands.argument("index", IntegerArgumentType.integer(0))
-                .suggests((context, builder) -> {
+        return Commands.literal("unload").requires(source -> source.getSender().hasPermission(UNLOAD_PERMISSION))
+                .then(Commands.argument("index", IntegerArgumentType.integer(0)).suggests((context, builder) -> {
                     for (int index : moduleService.activeGames().keySet()) {
                         builder.suggest(index);
                     }
                     return builder.buildFuture();
-                })
-                .executes(context -> unloadModule(context.getSource().getSender(), IntegerArgumentType.getInteger(context, "index")))
-            );
+                }).executes(context -> unloadModule(context.getSource().getSender(), IntegerArgumentType.getInteger(context, "index"))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> lockCommand() {
-        return Commands.literal("lock")
-            .requires(source -> source.getSender().hasPermission(LOCK_PERMISSION))
-            .then(Commands.argument("index", IntegerArgumentType.integer(0))
-                .suggests((context, builder) -> {
+        return Commands.literal("lock").requires(source -> source.getSender().hasPermission(LOCK_PERMISSION))
+                .then(Commands.argument("index", IntegerArgumentType.integer(0)).suggests((context, builder) -> {
                     for (int index : moduleService.activeGames().keySet()) {
                         builder.suggest(index);
                     }
                     return builder.buildFuture();
-                })
-                .executes(context -> lockGame(context.getSource().getSender(), IntegerArgumentType.getInteger(context, "index")))
-            );
+                }).executes(context -> lockGame(context.getSource().getSender(), IntegerArgumentType.getInteger(context, "index"))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> unlockCommand() {
-        return Commands.literal("unlock")
-            .requires(source -> source.getSender().hasPermission(UNLOCK_PERMISSION))
-            .executes(context -> unlockGame(context.getSource().getSender()));
+        return Commands.literal("unlock").requires(source -> source.getSender().hasPermission(UNLOCK_PERMISSION))
+                .executes(context -> unlockGame(context.getSource().getSender()));
     }
 
     private int loadModule(CommandContext<CommandSourceStack> context, List<Player> players, String configOverrideText, boolean lockAfterLoad) {
@@ -173,27 +136,24 @@ public class MinigameCommand implements PluginCommand {
         }
 
         try {
-            moduleService.loadModule(descriptor, mergedConfig(descriptor, configOverrideText), players)
-                .thenCompose(module -> {
-                    if (!lockAfterLoad) {
-                        return CompletableFuture.completedFuture(new LoadResult(module, null));
-                    }
-                    return moduleService.lockGame(module.index()).thenApply(joined -> new LoadResult(module, joined));
-                })
-                .thenAccept(result -> {
-                    GameModule module = result.module();
-                    Integer lockedPlayers = result.lockedPlayers();
-                    String suffix = players.isEmpty() ? "." : " with " + module.playerManager().getOnlinePlayers().size() + " player(s).";
-                    if (lockedPlayers != null) {
-                        suffix = " and locked the server to it with " + lockedPlayers + " online player(s).";
-                    }
-                    sendSuccess(sender, "Loaded " + descriptor.id() + " as active game " + module.index() + suffix);
-                })
-                .exceptionally(error -> {
-                    sendError(sender, "Failed to load game module. See console for details.");
-                    error.printStackTrace();
-                    return null;
-                });
+            moduleService.loadModule(descriptor, mergedConfig(descriptor, configOverrideText), players).thenCompose(module -> {
+                if (!lockAfterLoad) {
+                    return CompletableFuture.completedFuture(new LoadResult(module, null));
+                }
+                return moduleService.lockGame(module.index()).thenApply(joined -> new LoadResult(module, joined));
+            }).thenAccept(result -> {
+                GameModule module = result.module();
+                Integer lockedPlayers = result.lockedPlayers();
+                String suffix = players.isEmpty() ? "." : " with " + module.playerManager().getOnlinePlayers().size() + " player(s).";
+                if (lockedPlayers != null) {
+                    suffix = " and locked the server to it with " + lockedPlayers + " online player(s).";
+                }
+                sendSuccess(sender, "Loaded " + descriptor.id() + " as active game " + module.index() + suffix);
+            }).exceptionally(error -> {
+                sendError(sender, "Failed to load game module. See console for details.");
+                error.printStackTrace();
+                return null;
+            });
         } catch (IllegalArgumentException | IllegalStateException exception) {
             sendError(sender, exception.getMessage());
         } catch (Exception exception) {
@@ -211,53 +171,49 @@ public class MinigameCommand implements PluginCommand {
             sendError(sender, "No active game exists at that index.");
             return Command.SINGLE_SUCCESS;
         }
-        PlayerManagerHandle.join(game.playerManager(), players)
-            .thenAccept(joined -> sendSuccess(sender, "Joined " + joined + " player(s) to game " + game.index() + "."))
-            .exceptionally(error -> {
-                sendError(sender, "Failed to join player(s) to game " + game.index() + ". See console for details.");
-                error.printStackTrace();
-                return null;
-            });
+        moduleService.joinGame(game.index(), players).thenAccept(joined -> sendSuccess(sender, "Joined " + joined + " player(s) to game " + game.index() + "."))
+                .exceptionally(error -> {
+                    sendError(sender, "Failed to join player(s) to game " + game.index() + ". See console for details.");
+                    error.printStackTrace();
+                    return null;
+                });
         return Command.SINGLE_SUCCESS;
     }
 
     private int leaveGames(CommandSender sender, List<Player> players) {
-        moduleService.leaveGames(players)
-            .thenAccept(removed -> sendSuccess(sender, "Removed " + removed + " player(s) from active games."))
-            .exceptionally(error -> {
-                sendError(sender, "Failed to remove player(s) from active games. See console for details.");
-                error.printStackTrace();
-                return null;
-            });
+        moduleService.leaveGames(players).thenAccept(removed -> sendSuccess(sender, "Removed " + removed + " player(s) from active games."))
+                .exceptionally(error -> {
+                    sendError(sender, "Failed to remove player(s) from active games. See console for details.");
+                    error.printStackTrace();
+                    return null;
+                });
         return Command.SINGLE_SUCCESS;
     }
 
     private int unloadModule(CommandSender sender, int index) {
-        moduleService.unloadModule(index)
-            .thenAccept(unloaded -> {
-                if (!unloaded.unloaded()) {
-                    sendError(sender, "No active game exists at index " + index + ".");
-                } else if (unloaded.hadErrors()) {
-                    sendError(sender, "Unloaded active game " + index + " with errors. Check console for details.");
-                } else {
-                    sendSuccess(sender, "Unloaded active game " + index + ".");
-                }
-            })
-            .exceptionally(error -> {
-                sendError(sender, "Failed to unload active game " + index + ". See console for details.");
-                error.printStackTrace();
-                return null;
-            });
+        moduleService.unloadModule(index).thenAccept(unloaded -> {
+            if (!unloaded.unloaded()) {
+                sendError(sender, "No active game exists at index " + index + ".");
+            } else if (unloaded.hadErrors()) {
+                sendError(sender, "Unloaded active game " + index + " with errors. Check console for details.");
+            } else {
+                sendSuccess(sender, "Unloaded active game " + index + ".");
+            }
+        }).exceptionally(error -> {
+            sendError(sender, "Failed to unload active game " + index + ". See console for details.");
+            error.printStackTrace();
+            return null;
+        });
         return Command.SINGLE_SUCCESS;
     }
 
     private int lockGame(CommandSender sender, int index) {
         moduleService.lockGame(index)
-            .thenAccept(joined -> sendSuccess(sender, "Locked the server to active game " + index + " and joined " + joined + " online player(s)."))
-            .exceptionally(error -> {
-                sendError(sender, error.getCause() == null ? error.getMessage() : error.getCause().getMessage());
-                return null;
-            });
+                .thenAccept(joined -> sendSuccess(sender, "Locked the server to active game " + index + " and joined " + joined + " online player(s)."))
+                .exceptionally(error -> {
+                    sendError(sender, error.getCause() == null ? error.getMessage() : error.getCause().getMessage());
+                    return null;
+                });
         return Command.SINGLE_SUCCESS;
     }
 
@@ -403,10 +359,8 @@ public class MinigameCommand implements PluginCommand {
         if (descriptor == null) {
             return List.of();
         }
-        List<String> keys = new ArrayList<>(descriptor.createConfig().getKeys(false).stream()
-            .filter(key -> !RESERVED_CONFIG_KEYS.contains(key))
-            .sorted()
-            .toList());
+        List<String> keys = new ArrayList<>(
+                descriptor.createConfig().getKeys(false).stream().filter(key -> !RESERVED_CONFIG_KEYS.contains(key)).sorted().toList());
         if (!keys.contains("map")) {
             keys.add("map");
         }

@@ -19,35 +19,28 @@ public class WorldTeleportCommand implements PluginCommand {
 
     @Override
     public LiteralCommandNode<CommandSourceStack> node() {
-        return Commands.literal("worldtp")
-            .requires(source -> source.getSender().hasPermission(PERMISSION))
-            .executes(context -> {
-                context.getSource().getSender().sendMessage(Component.text("Usage: /worldtp <world_name>", NamedTextColor.RED));
+        return Commands.literal("worldtp").requires(source -> source.getSender().hasPermission(PERMISSION)).executes(context -> {
+            context.getSource().getSender().sendMessage(Component.text("Usage: /worldtp <world_name>", NamedTextColor.RED));
+            return Command.SINGLE_SUCCESS;
+        }).then(Commands.argument("world_name", StringArgumentType.word()).suggests((context, builder) -> {
+            for (World world : Bukkit.getWorlds()) {
+                builder.suggest(world.getName());
+            }
+            return builder.buildFuture();
+        }).executes(context -> {
+            if (!(context.getSource().getExecutor() instanceof Player player)) {
+                context.getSource().getSender().sendMessage(Component.text("Only players can use this command.", NamedTextColor.RED));
                 return Command.SINGLE_SUCCESS;
-            })
-            .then(Commands.argument("world_name", StringArgumentType.word())
-                .suggests((context, builder) -> {
-                    for (World world : Bukkit.getWorlds()) {
-                        builder.suggest(world.getName());
-                    }
-                    return builder.buildFuture();
-                })
-                .executes(context -> {
-                    if (!(context.getSource().getExecutor() instanceof Player player)) {
-                        context.getSource().getSender().sendMessage(Component.text("Only players can use this command.", NamedTextColor.RED));
-                        return Command.SINGLE_SUCCESS;
-                    }
-                    World world = Bukkit.getWorld(StringArgumentType.getString(context, "world_name"));
-                    if (world == null) {
-                        player.sendMessage(Component.text("World not found.", NamedTextColor.RED));
-                        return Command.SINGLE_SUCCESS;
-                    }
-                    player.teleportAsync(world.getSpawnLocation());
-                    player.sendMessage(Component.text("Teleporting to " + world.getName() + ".", NamedTextColor.GREEN));
-                    return Command.SINGLE_SUCCESS;
-                })
-            )
-            .build();
+            }
+            World world = Bukkit.getWorld(StringArgumentType.getString(context, "world_name"));
+            if (world == null) {
+                player.sendMessage(Component.text("World not found.", NamedTextColor.RED));
+                return Command.SINGLE_SUCCESS;
+            }
+            player.teleportAsync(world.getSpawnLocation());
+            player.sendMessage(Component.text("Teleporting to " + world.getName() + ".", NamedTextColor.GREEN));
+            return Command.SINGLE_SUCCESS;
+        })).build();
     }
 
     @Override

@@ -4,10 +4,7 @@ import org.bukkit.entity.Entity;
 import com.donutsforlife11.donutgame.api.map.GameLocation;
 import org.bukkit.entity.Player;
 
-/**
- * Internal bridge for framework code that must interoperate with Paper.
- * Game modules should use {@link GamePlayer}'s scoped API instead.
- */
+// internal bridge for framework code that must interoperate with Paper Game modules should use GamePlayer's scoped API instead
 public final class GamePlayerHandle {
     private GamePlayerHandle() {
     }

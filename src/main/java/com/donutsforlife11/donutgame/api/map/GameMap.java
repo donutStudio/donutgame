@@ -25,46 +25,19 @@ public final class GameMap {
     private final Map<String, List<GameLocation>> boundPoints = new java.util.concurrent.ConcurrentHashMap<>();
     private final Map<String, List<GameRegion>> boundRegions = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public GameMap(
-        String id,
-        String name,
-        List<String> tags,
-        Map<String, List<MapPoint>> points,
-        Map<String, List<MapRegion>> regions,
-        Map<String, Object> metadata,
-        Map<String, GameMap> submaps
-    ) {
+    public GameMap(String id, String name, List<String> tags, Map<String, List<MapPoint>> points, Map<String, List<MapRegion>> regions,
+            Map<String, Object> metadata, Map<String, GameMap> submaps) {
         this(id, name, tags, points, regions, metadata, submaps, BackingType.NONE, null);
     }
 
-    public GameMap(
-        String id,
-        String name,
-        List<String> tags,
-        Map<String, List<MapPoint>> points,
-        Map<String, List<MapRegion>> regions,
-        Map<String, Object> metadata,
-        Map<String, GameMap> submaps,
-        BackingType backingType,
-        Path assetPath
-    ) {
+    public GameMap(String id, String name, List<String> tags, Map<String, List<MapPoint>> points, Map<String, List<MapRegion>> regions,
+            Map<String, Object> metadata, Map<String, GameMap> submaps, BackingType backingType, Path assetPath) {
         this(id, name, tags, points, regions, metadata, submaps, backingType, assetPath, null, null, MapRotation.DEG_0);
     }
 
-    private GameMap(
-        String id,
-        String name,
-        List<String> tags,
-        Map<String, List<MapPoint>> points,
-        Map<String, List<MapRegion>> regions,
-        Map<String, Object> metadata,
-        Map<String, GameMap> submaps,
-        BackingType backingType,
-        Path assetPath,
-        GameWorld world,
-        GameLocation origin,
-        MapRotation rotation
-    ) {
+    private GameMap(String id, String name, List<String> tags, Map<String, List<MapPoint>> points, Map<String, List<MapRegion>> regions,
+            Map<String, Object> metadata, Map<String, GameMap> submaps, BackingType backingType, Path assetPath, GameWorld world, GameLocation origin,
+            MapRotation rotation) {
         this.id = requireText(id, "id");
         this.name = requireText(name, "name");
         this.tags = List.copyOf(tags);
@@ -149,13 +122,16 @@ public final class GameMap {
 
     public List<GameLocation> getPoints(String pointName) {
         List<MapPoint> values = points.get(pointName);
-        if (values == null || values.isEmpty()) return List.of();
-        if (world != null) GameLocationHandle.requireCurrent(origin);
-        // Map definitions, locations and regions are immutable. Retain the same
-        // values for movement/goal checks, but always enforce generation above.
-        return boundPoints.computeIfAbsent(pointName, ignored -> values.stream()
-            .map(point -> bind(new GameLocation(point.x(), point.y(), point.z())))
-            .toList());
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        if (world != null) {
+            GameLocationHandle.requireCurrent(origin);
+        }
+        // map definitions, locations and regions are immutable Retain the same
+        // values for movement/goal checks, but always enforce generation above
+        return boundPoints.computeIfAbsent(pointName,
+                ignored -> values.stream().map(point -> bind(new GameLocation(point.x(), point.y(), point.z()))).toList());
     }
 
     public GameLocation getPoint(String pointName) {
@@ -165,14 +141,15 @@ public final class GameMap {
 
     public List<GameRegion> getRegions(String regionName) {
         List<MapRegion> values = regions.get(regionName);
-        if (values == null || values.isEmpty()) return List.of();
-        if (world != null) GameLocationHandle.requireCurrent(origin);
-        return boundRegions.computeIfAbsent(regionName, ignored -> values.stream()
-            .map(region -> new GameRegion(
-                bind(new GameLocation(region.min().x(), region.min().y(), region.min().z())),
-                bind(new GameLocation(region.max().x(), region.max().y(), region.max().z()))
-            ))
-            .toList());
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        if (world != null) {
+            GameLocationHandle.requireCurrent(origin);
+        }
+        return boundRegions.computeIfAbsent(regionName,
+                ignored -> values.stream().map(region -> new GameRegion(bind(new GameLocation(region.min().x(), region.min().y(), region.min().z())),
+                        bind(new GameLocation(region.max().x(), region.max().y(), region.max().z())))).toList());
     }
 
     public GameRegion getRegion(String regionName) {
@@ -185,14 +162,13 @@ public final class GameMap {
         Objects.requireNonNull(origin, "origin");
         MapRotation actualRotation = rotation == null ? MapRotation.DEG_0 : rotation;
         Map<String, List<MapPoint>> placedPoints = new LinkedHashMap<>();
-        points.forEach((name, values) -> placedPoints.put(name, values.stream()
-            .map(point -> toMapPoint(transformPoint(origin, point, actualRotation, schematicMetadata)))
-            .toList()));
+        points.forEach((name, values) -> placedPoints.put(name,
+                values.stream().map(point -> toMapPoint(transformPoint(origin, point, actualRotation, schematicMetadata))).toList()));
         Map<String, List<MapRegion>> placedRegions = new LinkedHashMap<>();
-        regions.forEach((name, values) -> placedRegions.put(name, values.stream()
-            .map(region -> toMapRegion(transformRegion(origin, region, actualRotation, schematicMetadata)))
-            .toList()));
-        return new GameMap(id, name, tags, placedPoints, placedRegions, metadata, submaps, backingType, assetPath, world, origin.inWorld(world), actualRotation);
+        regions.forEach((name, values) -> placedRegions.put(name,
+                values.stream().map(region -> toMapRegion(transformRegion(origin, region, actualRotation, schematicMetadata))).toList()));
+        return new GameMap(id, name, tags, placedPoints, placedRegions, metadata, submaps, backingType, assetPath, world, origin.inWorld(world),
+                actualRotation);
     }
 
     private GameLocation bind(GameLocation location) {
@@ -213,17 +189,17 @@ public final class GameMap {
         int baseY = origin.blockY();
         int baseZ = origin.blockZ();
         return switch (rotation) {
-            case DEG_0 -> new GameLocation(baseX + x, baseY + y, baseZ + z);
-            case DEG_90 -> new GameLocation(baseX + z, baseY + y, baseZ - x + Math.max(0, width - 1));
-            case DEG_180 -> new GameLocation(baseX - x + Math.max(0, width - 1), baseY + y, baseZ - z + Math.max(0, depth - 1));
-            case DEG_270 -> new GameLocation(baseX - z + Math.max(0, depth - 1), baseY + y, baseZ + x);
+        case DEG_0 -> new GameLocation(baseX + x, baseY + y, baseZ + z);
+        case DEG_90 -> new GameLocation(baseX + z, baseY + y, baseZ - x + Math.max(0, width - 1));
+        case DEG_180 -> new GameLocation(baseX - x + Math.max(0, width - 1), baseY + y, baseZ - z + Math.max(0, depth - 1));
+        case DEG_270 -> new GameLocation(baseX - z + Math.max(0, depth - 1), baseY + y, baseZ + x);
         };
     }
 
     private GameRegion transformRegion(GameLocation origin, MapRegion region, MapRotation rotation, WorldService.SchematicMetadata schematicMetadata) {
-        int[] xs = {region.min().x(), region.max().x()};
-        int[] ys = {region.min().y(), region.max().y()};
-        int[] zs = {region.min().z(), region.max().z()};
+        int[] xs = { region.min().x(), region.max().x() };
+        int[] ys = { region.min().y(), region.max().y() };
+        int[] zs = { region.min().z(), region.max().z() };
         double minX = Double.MAX_VALUE;
         double minZ = Double.MAX_VALUE;
         double maxX = -Double.MAX_VALUE;
@@ -237,10 +213,8 @@ public final class GameMap {
                 maxZ = Math.max(maxZ, point.blockZ());
             }
         }
-        return new GameRegion(
-            new GameLocation(minX, origin.blockY() + Math.min(ys[0], ys[1]), minZ),
-            new GameLocation(maxX, origin.blockY() + Math.max(ys[0], ys[1]), maxZ)
-        );
+        return new GameRegion(new GameLocation(minX, origin.blockY() + Math.min(ys[0], ys[1]), minZ),
+                new GameLocation(maxX, origin.blockY() + Math.max(ys[0], ys[1]), maxZ));
     }
 
     private MapPoint toMapPoint(GameLocation location) {

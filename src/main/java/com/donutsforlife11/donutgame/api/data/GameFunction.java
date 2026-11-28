@@ -2,9 +2,7 @@ package com.donutsforlife11.donutgame.api.data;
 
 import org.bukkit.NamespacedKey;
 
-/**
- * A read-only reference to a function owned by a module.
- */
+// a read-only reference to a function owned by a module
 public final class GameFunction {
     private final NamespacedKey key;
     private final GameDataResource source;

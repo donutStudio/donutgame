@@ -345,8 +345,6 @@ public class GameTeam {
     }
 
     private Team.OptionStatus effectiveCollisionRule() {
-        return manager.playerManager().module().world().playerCollisionsEnabled()
-            ? collisionRule
-            : Team.OptionStatus.NEVER;
+        return manager.playerManager().module().world().playerCollisionsEnabled() ? collisionRule : Team.OptionStatus.NEVER;
     }
 }

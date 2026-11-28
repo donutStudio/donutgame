@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 public final class GamePlayerLateJoinEvent extends PlayerEvent {
     private static final HandlerList HANDLER_LIST = new HandlerList();

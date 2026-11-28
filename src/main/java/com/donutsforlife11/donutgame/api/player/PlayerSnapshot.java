@@ -75,7 +75,7 @@ final class PlayerSnapshot {
         exp = player.getExp();
         totalExperience = player.getTotalExperience();
         gameMode = player.getGameMode() == GameMode.SPECTATOR ? GameMode.SURVIVAL : player.getGameMode();
-        // Protection belongs to the game session, never to serialized player NBT.
+        // protection belongs to the game session, never to serialized player NBT
         invisible = player.isInvisible();
         canPickupItems = player.getCanPickupItems();
         allowFlight = player.getAllowFlight();
@@ -227,26 +227,26 @@ final class PlayerSnapshot {
     void setItem(EquipmentSlot slot, ItemStack item) {
         ItemStack clone = item == null ? null : item.clone();
         switch (slot) {
-            case HAND -> inventory[heldItemSlot] = clone;
-            case OFF_HAND -> extra[0] = clone;
-            case FEET -> armor[0] = clone;
-            case LEGS -> armor[1] = clone;
-            case CHEST -> armor[2] = clone;
-            case HEAD -> armor[3] = clone;
-            default -> {
-            }
+        case HAND -> inventory[heldItemSlot] = clone;
+        case OFF_HAND -> extra[0] = clone;
+        case FEET -> armor[0] = clone;
+        case LEGS -> armor[1] = clone;
+        case CHEST -> armor[2] = clone;
+        case HEAD -> armor[3] = clone;
+        default -> {
+        }
         }
     }
 
     ItemStack getItem(EquipmentSlot slot) {
         ItemStack item = switch (slot) {
-            case HAND -> inventory[heldItemSlot];
-            case OFF_HAND -> extra[0];
-            case FEET -> armor[0];
-            case LEGS -> armor[1];
-            case CHEST -> armor[2];
-            case HEAD -> armor[3];
-            default -> null;
+        case HAND -> inventory[heldItemSlot];
+        case OFF_HAND -> extra[0];
+        case FEET -> armor[0];
+        case LEGS -> armor[1];
+        case CHEST -> armor[2];
+        case HEAD -> armor[3];
+        default -> null;
         };
         return item == null ? null : item.clone();
     }
@@ -268,9 +268,9 @@ final class PlayerSnapshot {
         double multiplier = 1;
         for (AttributeModifier modifier : modifiers) {
             switch (modifier.getOperation()) {
-                case ADD_NUMBER -> additive += modifier.getAmount();
-                case ADD_SCALAR -> scalar += modifier.getAmount();
-                case MULTIPLY_SCALAR_1 -> multiplier *= 1 + modifier.getAmount();
+            case ADD_NUMBER -> additive += modifier.getAmount();
+            case ADD_SCALAR -> scalar += modifier.getAmount();
+            case MULTIPLY_SCALAR_1 -> multiplier *= 1 + modifier.getAmount();
             }
         }
         return additive * (1 + scalar) * multiplier;

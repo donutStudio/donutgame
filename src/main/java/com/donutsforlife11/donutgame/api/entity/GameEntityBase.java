@@ -41,23 +41,32 @@ public interface GameEntityBase extends PaperEntityMethods {
 
     UUID uuid();
 
-    /** Native mob aggression and navigation, without replacing vanilla goals. */
+    // native mob aggression and navigation, without replacing vanilla goals
     default void setTarget(GameEntityBase target) {
         var mob = requireMob();
-        if (target == null) { mob.setTarget(null); return; }
+        if (target == null) {
+            mob.setTarget(null);
+            return;
+        }
         GameScope.requireLocation(world(), target.getLocation());
         var entity = GameEntityHandle.requireBukkitEntity(target);
-        if (!(entity instanceof LivingEntity living)) throw new IllegalArgumentException("Target must be living.");
+        if (!(entity instanceof LivingEntity living)) {
+            throw new IllegalArgumentException("Target must be living.");
+        }
         mob.setTarget(living);
     }
 
-    default GameEntityBase getTarget() { return GameEntityHandle.wrap(world(), requireMob().getTarget()); }
+    default GameEntityBase getTarget() {
+        return GameEntityHandle.wrap(world(), requireMob().getTarget());
+    }
 
-    /** Inspect the existing path only; this does not run a path search. */
+    // inspect the existing path only; this does not run a path search
     default boolean pathReaches(GameLocation destination, double tolerance) {
         GameScope.requireLocation(world(), destination);
         var path = requireMob().getPathfinder().getCurrentPath();
-        if (path == null || !path.canReachFinalPoint()) return false;
+        if (path == null || !path.canReachFinalPoint()) {
+            return false;
+        }
         var end = path.getFinalPoint();
         return end != null && end.distanceSquared(GameLocationHandle.toBukkit(destination, world())) <= tolerance * tolerance;
     }
@@ -66,14 +75,20 @@ public interface GameEntityBase extends PaperEntityMethods {
         return requireMob().getPathfinder().moveTo(GameLocationHandle.toBukkit(destination, world()), speed);
     }
 
-    default void stopNavigation() { requireMob().getPathfinder().stopPathfinding(); }
+    default void stopNavigation() {
+        requireMob().getPathfinder().stopPathfinding();
+    }
 
     default void setPersistent(boolean persistent) {
         requireEntity().setPersistent(persistent);
-        if (requireEntity() instanceof org.bukkit.entity.Mob mob) mob.setRemoveWhenFarAway(!persistent);
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) {
+            mob.setRemoveWhenFarAway(!persistent);
+        }
     }
 
-    default void setCanPickupItems(boolean pickup) { requireLivingEntity().setCanPickupItems(pickup); }
+    default void setCanPickupItems(boolean pickup) {
+        requireLivingEntity().setCanPickupItems(pickup);
+    }
 
     default void setEquipmentDropChance(EquipmentSlot slot, float chance) {
         requireEquipment().setDropChance(slot, Math.max(0, Math.min(1, chance)));
@@ -81,48 +96,79 @@ public interface GameEntityBase extends PaperEntityMethods {
 
     default void setBaby(boolean baby) {
         if (requireEntity() instanceof org.bukkit.entity.Zombie zombie) {
-            if (baby) zombie.setBaby(); else zombie.setAdult();
+            if (baby) {
+                zombie.setBaby();
+            } else {
+                zombie.setAdult();
+            }
+        } else if (requireEntity() instanceof org.bukkit.entity.Ageable ageable) {
+            if (baby) {
+                ageable.setBaby();
+            } else {
+                ageable.setAdult();
+            }
+        } else {
+            throw new IllegalStateException("Entity has no age.");
         }
-        else if (requireEntity() instanceof org.bukkit.entity.Ageable ageable) {
-            if (baby) ageable.setBaby(); else ageable.setAdult();
-        } else throw new IllegalStateException("Entity has no age.");
     }
 
     default void ignite() {
-        if (requireEntity() instanceof org.bukkit.entity.Creeper creeper) creeper.ignite();
-        else throw new IllegalStateException("Entity is not a creeper.");
+        if (requireEntity() instanceof org.bukkit.entity.Creeper creeper) {
+            creeper.ignite();
+        } else {
+            throw new IllegalStateException("Entity is not a creeper.");
+        }
     }
 
     private org.bukkit.entity.Mob requireMob() {
-        if (requireEntity() instanceof org.bukkit.entity.Mob mob) return mob;
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) {
+            return mob;
+        }
         throw new IllegalStateException("Entity is not a mob.");
     }
 
-    /** Current world-space hitbox, including entity scale. */
-    default org.bukkit.util.BoundingBox getBoundingBox() { return requireEntity().getBoundingBox(); }
+    // current world-space hitbox, including entity scale
+    default org.bukkit.util.BoundingBox getBoundingBox() {
+        return requireEntity().getBoundingBox();
+    }
 
     default void setAI(boolean enabled) {
-        if (requireEntity() instanceof org.bukkit.entity.Mob mob) mob.setAI(enabled);
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) {
+            mob.setAI(enabled);
+        }
     }
 
-    /** Disable autonomous behavior while preserving movement physics. */
+    // disable autonomous behavior while preserving movement physics
     default void setAware(boolean aware) {
-        if (requireEntity() instanceof org.bukkit.entity.Mob mob) mob.setAware(aware);
+        if (requireEntity() instanceof org.bukkit.entity.Mob mob) {
+            mob.setAware(aware);
+        }
     }
 
-    default void setCollidable(boolean collidable) { com.donutsforlife11.donutgame.internal.game.EntityCollisions.set(world(), requireLivingEntity(), collidable); }
+    default void setCollidable(boolean collidable) {
+        com.donutsforlife11.donutgame.internal.game.EntityCollisions.set(world(), requireLivingEntity(), collidable);
+    }
 
     default void setVisibleTo(GamePlayer viewer, boolean visible) {
         GameScope.requirePlayer(world().owner(), viewer);
         var player = com.donutsforlife11.donutgame.api.player.GamePlayerHandle.bukkitPlayer(viewer);
-        if (player == null) return;
+        if (player == null) {
+            return;
+        }
         var plugin = JavaPlugin.getPlugin(Donutgame.class);
-        if (visible) player.showEntity(plugin, requireEntity()); else player.hideEntity(plugin, requireEntity());
+        if (visible) {
+            player.showEntity(plugin, requireEntity());
+        } else {
+            player.hideEntity(plugin, requireEntity());
+        }
     }
 
     default void setSize(int size) {
-        if (requireEntity() instanceof org.bukkit.entity.Slime slime) slime.setSize(size);
-        else throw new IllegalStateException("Entity is not a slime.");
+        if (requireEntity() instanceof org.bukkit.entity.Slime slime) {
+            slime.setSize(size);
+        } else {
+            throw new IllegalStateException("Entity is not a slime.");
+        }
     }
 
     default boolean addPassenger(GameEntityBase passenger) {
@@ -138,19 +184,23 @@ public interface GameEntityBase extends PaperEntityMethods {
     }
 
     default void setAcceleration(Vector acceleration) {
-        if (requireEntity() instanceof org.bukkit.entity.Fireball fireball) fireball.setAcceleration(acceleration.clone());
+        if (requireEntity() instanceof org.bukkit.entity.Fireball fireball) {
+            fireball.setAcceleration(acceleration.clone());
+        }
     }
 
     default void setShowingBottom(boolean showing) {
-        if (requireEntity() instanceof org.bukkit.entity.EnderCrystal crystal) crystal.setShowingBottom(showing);
+        if (requireEntity() instanceof org.bukkit.entity.EnderCrystal crystal) {
+            crystal.setShowingBottom(showing);
+        }
     }
 
     default CompletableFuture<Boolean> teleport(GameLocation location) {
         GameWorld world = world();
         var destination = GameLocationHandle.toBukkit(location, world);
         long generation = GameWorldHandle.generation(world);
-        return requireEntity().teleportAsync(destination).thenApply(moved -> moved
-            && GameWorldHandle.generation(world) == generation && GameEntityHandle.bukkitEntity(this) != null);
+        return requireEntity().teleportAsync(destination)
+                .thenApply(moved -> moved && GameWorldHandle.generation(world) == generation && GameEntityHandle.bukkitEntity(this) != null);
     }
 
     default void setHealth(double health) {
@@ -389,6 +439,5 @@ public interface GameEntityBase extends PaperEntityMethods {
             inventory.clear(slot);
         }
     }
-
 
 }

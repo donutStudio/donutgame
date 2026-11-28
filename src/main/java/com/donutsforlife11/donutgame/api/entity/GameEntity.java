@@ -30,9 +30,12 @@ public class GameEntity implements GameEntityBase {
         this.entityRef = new WeakReference<>(entity);
     }
 
-    @Override public void remove() {
+    @Override
+    public void remove() {
         var entity = entityRef.get();
-        if(entity != null && GameWorldHandle.generation(world) == generation) entity.remove();
+        if (entity != null && GameWorldHandle.generation(world) == generation) {
+            entity.remove();
+        }
     }
 
     public final GameWorld world() {
@@ -66,8 +69,7 @@ public class GameEntity implements GameEntityBase {
 
     @Override
     public final boolean equals(Object other) {
-        return other instanceof GameEntity entity
-            && world == entity.world && generation == entity.generation && uuid.equals(entity.uuid);
+        return other instanceof GameEntity entity && world == entity.world && generation == entity.generation && uuid.equals(entity.uuid);
     }
 
     @Override

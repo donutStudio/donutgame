@@ -19,7 +19,7 @@ import com.donutsforlife11.donutgame.api.map.GameRegion;
 import com.donutsforlife11.donutgame.api.player.GamePlayerHandle;
 import com.donutsforlife11.donutgame.api.time.GameTimer;
 import com.donutsforlife11.donutgame.api.time.TimeManager;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 import net.kyori.adventure.text.Component;
@@ -49,11 +49,8 @@ public class BorderManager {
         if (region == null) {
             throw new IllegalArgumentException("region cannot be null");
         }
-        return newBorder(
-            BorderShape.CUBOID,
-            region.center(),
-            new Vector(region.max().x() - region.min().x(), region.max().y() - region.min().y(), region.max().z() - region.min().z())
-        );
+        return newBorder(BorderShape.CUBOID, region.center(),
+                new Vector(region.max().x() - region.min().x(), region.max().y() - region.min().y(), region.max().z() - region.min().z()));
     }
 
     public GameBorder newBorder(BorderShape shape, GameLocation center, Vector dimensions) {
@@ -123,9 +120,7 @@ public class BorderManager {
     }
 
     public enum BorderShape {
-        CUBOID,
-        CYLINDROID,
-        ELLIPSOID
+        CUBOID, CYLINDROID, ELLIPSOID
     }
 
     GameModule module() {
@@ -146,15 +141,11 @@ public class BorderManager {
             return;
         }
         if (particleTimer == null || particleTimer.isCancelled() || particleTimer.isFinished()) {
-            particleTimer = module.timeManager().newTimer()
-                .onTick(PARTICLE_INTERVAL_TICKS, timer -> drawParticles())
-                .start();
+            particleTimer = module.timeManager().newTimer().onTick(PARTICLE_INTERVAL_TICKS, timer -> drawParticles()).start();
         }
         if (damageTimer == null || damageTimer.isCancelled() || damageTimer.isFinished()) {
             damageTimerArmed = false;
-            damageTimer = module.timeManager().newTimer()
-                .onTick(damageInterval, timer -> damagePlayersOutsideBorders())
-                .start();
+            damageTimer = module.timeManager().newTimer().onTick(damageInterval, timer -> damagePlayersOutsideBorders()).start();
         }
     }
 
@@ -216,10 +207,7 @@ public class BorderManager {
     }
 
     private boolean canTakeBorderDamage(Player player) {
-        return player.getGameMode() != GameMode.CREATIVE
-            && player.getGameMode() != GameMode.SPECTATOR
-            && !player.isDead()
-            && !player.isInvulnerable()
-            && player.getHealth() > 0.0;
+        return player.getGameMode() != GameMode.CREATIVE && player.getGameMode() != GameMode.SPECTATOR && !player.isDead() && !player.isInvulnerable()
+                && player.getHealth() > 0.0;
     }
 }

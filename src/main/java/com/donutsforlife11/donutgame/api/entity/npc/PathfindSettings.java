@@ -17,7 +17,7 @@ import io.papermc.paper.registry.tag.TagKey;
 import com.donutsforlife11.donutgame.api.object.GameBlockType;
 
 public final class PathfindSettings {
-    // Material keys give GameBlockType value semantics without changing that shared API.
+    // material keys give GameBlockType value semantics without changing that shared API
     final Set<Material> crossable = EnumSet.noneOf(Material.class);
     final Set<Material> walkable = EnumSet.noneOf(Material.class);
     private double radius = 32.0;
@@ -26,26 +26,36 @@ public final class PathfindSettings {
     private double passageCost = 1;
 
     public void setPassageCost(double cost) {
-        if (!Double.isFinite(cost) || cost <= 0 || cost > 1) throw new IllegalArgumentException("Passage cost must be in (0, 1].");
+        if (!Double.isFinite(cost) || cost <= 0 || cost > 1) {
+            throw new IllegalArgumentException("Passage cost must be in (0, 1].");
+        }
         passageCost = cost;
     }
-    double passageCost() { return passageCost; }
 
-    /** Limits automatic passage handling; null keeps the default doors and gates. */
-    public void setPassageBlocks(Collection<GameBlockType> blocks) {
-        passageBlocks = blocks == null ? null : blocks.stream().map(GameBlockType::material)
-            .collect(java.util.stream.Collectors.toSet());
+    double passageCost() {
+        return passageCost;
     }
 
-    boolean allowsPassage(Material material) { return passageBlocks == null || passageBlocks.contains(material); }
+    // limits automatic passage handling; null keeps the default doors and gates
+    public void setPassageBlocks(Collection<GameBlockType> blocks) {
+        passageBlocks = blocks == null ? null : blocks.stream().map(GameBlockType::material).collect(java.util.stream.Collectors.toSet());
+    }
 
-    public void setOpenDoors(boolean enabled) { openDoors = enabled; }
-    public boolean openDoors() { return openDoors; }
+    boolean allowsPassage(Material material) {
+        return passageBlocks == null || passageBlocks.contains(material);
+    }
+
+    public void setOpenDoors(boolean enabled) {
+        openDoors = enabled;
+    }
+
+    public boolean openDoors() {
+        return openDoors;
+    }
 
     PathfindSettings() {
-        Set<Material> hazards = EnumSet.of(Material.LAVA, Material.WATER, Material.CACTUS, Material.MAGMA_BLOCK,
-            Material.SWEET_BERRY_BUSH, Material.WITHER_ROSE, Material.POWDER_SNOW, Material.COBWEB,
-            Material.POINTED_DRIPSTONE);
+        Set<Material> hazards = EnumSet.of(Material.LAVA, Material.WATER, Material.CACTUS, Material.MAGMA_BLOCK, Material.SWEET_BERRY_BUSH,
+                Material.WITHER_ROSE, Material.POWDER_SNOW, Material.COBWEB, Material.POINTED_DRIPSTONE);
         var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK);
         for (var tag : List.of(BlockTypeTagKeys.FIRE, BlockTypeTagKeys.CAMPFIRES, BlockTypeTagKeys.PORTALS)) {
             registry.getTagValues(tag).forEach(block -> hazards.add(Material.matchMaterial(block.key().asString())));
@@ -55,8 +65,8 @@ public final class PathfindSettings {
             if (material == null || hazards.contains(material)) {
                 continue;
             }
-            // Whitelists describe safety, while collision shapes describe physical clearance.
-            // Open doors and the empty portion of slabs remain traversable by default.
+            // whitelists describe safety, while collision shapes describe physical clearance
+            // open doors and the empty portion of slabs remain traversable by default
             crossable.add(material);
             if (material.isSolid()) {
                 walkable.add(material);
@@ -119,7 +129,7 @@ public final class PathfindSettings {
         return walkable.stream().map(GameBlockType::of).toList();
     }
 
-    /** Tags are expanded when applied; later block additions/removals override them. */
+    // tags are expanded when applied; later block additions/removals override them
     @SafeVarargs
     public final void addCrossableTags(TagKey<BlockType>... tags) {
         var registry = RegistryAccess.registryAccess().getRegistry(RegistryKey.BLOCK);

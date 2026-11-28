@@ -1,7 +1,6 @@
 package com.donutsforlife11.donutgame.api.player;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +16,6 @@ import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.Scoreboard;
@@ -34,11 +32,10 @@ import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.api.map.GameLocationHandle;
 import com.donutsforlife11.donutgame.api.map.GameWorld;
 import com.donutsforlife11.donutgame.api.item.GameItem;
-import com.donutsforlife11.donutgame.api.item.GameItemComponents;
 import com.donutsforlife11.donutgame.api.item.GameItemType;
 import com.donutsforlife11.donutgame.api.team.GameTeam;
 import com.donutsforlife11.donutgame.api.time.GameTimer;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -48,6 +45,7 @@ public final class GamePlayer implements GameEntityBase {
     private final long generation;
     private final UUID uuid;
     private final PlayerSnapshot playingState = PlayerSnapshot.empty();
+    private final GameInventory inventory = new GameInventory(this, playingState);
     private SpectatorSession spectatorSession;
     private PlayerState state;
     private long attachedWorldGeneration;
@@ -64,16 +62,20 @@ public final class GamePlayer implements GameEntityBase {
     private Supplier<Collection<GameTeam>> spectatableTeams = List::of;
     private Scoreboard previousScoreboard;
     private PlayerProfile originalSkin;
+
     public void setSkin(PlayerProfile skin) {
         Player player = attachedPlayer();
-        if(player == null) return;
-        if(originalSkin == null) originalSkin = player.getPlayerProfile().clone();
+        if (player == null) {
+            return;
+        }
+        if (originalSkin == null) {
+            originalSkin = player.getPlayerProfile().clone();
+        }
         var changed = player.getPlayerProfile().clone();
         changed.clearProperties();
         changed.setProperties(skin.getProperties());
         player.setPlayerProfile(changed);
     }
-
 
     GamePlayer(GameModule module, UUID uuid) {
         this.module = module;
@@ -156,11 +158,11 @@ public final class GamePlayer implements GameEntityBase {
             return;
         }
 
-        // Leaving spectator mode is intentionally idempotent, but it is never a
-        // no-op. A player can be logically non-spectating while stale Bukkit
+        // leaving spectator mode is intentionally idempotent, but it is never a
+        // no-op A player can be logically non-spectating while stale Bukkit
         // projection bits (flight, invisibility, invulnerability, etc.) remain
-        // from an interrupted transition. Always reconcile the physical player
-        // back to the authoritative playing snapshot before continuing.
+        // from an interrupted transition Always reconcile the physical player
+        // back to the authoritative playing snapshot before continuing
         exitSpectator(location);
     }
 
@@ -212,15 +214,12 @@ public final class GamePlayer implements GameEntityBase {
 
     private void startRespawnTimer(int ticks, Supplier<GameLocation> location) {
         setSpectator(true);
-        respawnTimer = module().timeManager().newTimer(ticks)
-            .onTick(timer -> showRespawnActionbar(timer.remainingTicks()))
-            .onFinish(timer -> {
-                respawnTimer = null;
-                module().uiManager().actionbar(this, Component.empty());
+        respawnTimer = module().timeManager().newTimer(ticks).onTick(timer -> showRespawnActionbar(timer.remainingTicks())).onFinish(timer -> {
+            respawnTimer = null;
+            module().uiManager().actionbar(this, Component.empty());
 
-                respawnNow(location);
-            })
-            .start();
+            respawnNow(location);
+        }).start();
     }
 
     public void cancelRespawn() {
@@ -237,6 +236,7 @@ public final class GamePlayer implements GameEntityBase {
         spawnPoint = checkedRespawnLocation(location);
         spawnPointGeneration = GameWorldHandle.generation(world());
     }
+
     public void clearSpawnPoint() {
         setSpawnPoint(world().getSpawnLocation());
     }
@@ -263,9 +263,8 @@ public final class GamePlayer implements GameEntityBase {
 
     public Collection<GamePlayer> spectatablePlayers() {
         Collection<GamePlayer> players = spectatablePlayers.get();
-        return players == null ? List.of() : players.stream()
-            .filter(player -> player.module() == module && module.playerManager().getPlayer(player.uuid()) == player)
-            .toList();
+        return players == null ? List.of()
+                : players.stream().filter(player -> player.module() == module && module.playerManager().getPlayer(player.uuid()) == player).toList();
     }
 
     public void setSpectatableTeams(Collection<GameTeam> teams) {
@@ -384,119 +383,12 @@ public final class GamePlayer implements GameEntityBase {
     }
 
     private GameLocation lastGameLocation() {
-        return lastLocation == null || lastLocation.getWorld() != GameWorldHandle.bukkitWorld(world())
-            ? null : GameLocationHandle.create(world(), lastLocation);
+        return lastLocation == null || lastLocation.getWorld() != GameWorldHandle.bukkitWorld(world()) ? null
+                : GameLocationHandle.create(world(), lastLocation);
     }
 
-    public void giveItem(GameItemType item) {
-        if (item == null) {
-            return;
-        }
-        giveItem(item.create());
-    }
-
-    public void giveItem(GameItem item) {
-        if (item == null) {
-            return;
-        }
-        ItemStack stack = GameItemComponents.normalize(this, item.copyBukkitItem());
-        Player player = visiblePlayer();
-        if (player != null) {
-            player.getInventory().addItem(stack);
-            player.updateInventory();
-            capturePlayingState(player);
-            return;
-        }
-        playingState.addItem(stack);
-    }
-
-    /** Add an item, dropping any inventory overflow at the player's current position. */
-    public void giveOrDrop(GameItem item) {
-        if (item == null) return;
-        Player player = visiblePlayer();
-        if (player == null) { giveItem(item); return; }
-        var stack = GameItemComponents.normalize(this,item.copyBukkitItem());
-        for (var overflow : player.getInventory().addItem(stack).values())
-            player.getWorld().dropItemNaturally(player.getLocation(),overflow);
-        capturePlayingState(player);
-    }
-
-    public List<GameItem> inventory() {
-        captureVisibleInventory();
-        List<GameItem> items = new ArrayList<>();
-        for (ItemStack item : PlayerSnapshot.cloneItems(playingState.inventory)) {
-            items.add(GameItem.from(item));
-        }
-        return Collections.unmodifiableList(items);
-    }
-
-    public List<GameItem> hotbar() {
-        captureVisibleInventory();
-        List<GameItem> items = new ArrayList<>();
-        for (int index = 0; index < Math.min(9, playingState.inventory.length); index++) {
-            items.add(GameItem.from(playingState.inventory[index]));
-        }
-        return Collections.unmodifiableList(items);
-    }
-
-    public void setHotbarItem(int slot, GameItem item) {
-        if (slot < 0 || slot >= 9) {
-            throw new IllegalArgumentException("hotbar slot must be between 0 and 8");
-        }
-        setInventoryItem(slot, item);
-    }
-
-    public GameItem getHotbarItem(int slot) {
-        if (slot < 0 || slot >= 9) {
-            throw new IllegalArgumentException("hotbar slot must be between 0 and 8");
-        }
-        return getInventoryItem(slot);
-    }
-
-    /** Slots 0-8 hotbar, 9-35 storage, 36-39 feet/legs/chest/head, 40 offhand. */
-    public void setInventoryItem(int slot, GameItem item) {
-        checkInventorySlot(slot);
-        if (slot >= 36) {
-            setItem(inventoryEquipmentSlot(slot), item);
-            return;
-        }
-        ItemStack stack = item == null ? null : GameItemComponents.normalize(this, item.copyBukkitItem());
-        playingState.inventory[slot] = stack == null ? null : stack.clone();
-        applyVisiblePlayer(player -> {
-            player.getInventory().setItem(slot, stack == null ? null : stack.clone());
-            player.updateInventory();
-        });
-    }
-
-    public GameItem getInventoryItem(int slot) {
-        checkInventorySlot(slot);
-        if (slot >= 36) return getItem(inventoryEquipmentSlot(slot));
-        Player player = visiblePlayer();
-        if (player != null) {
-            ItemStack item = player.getInventory().getItem(slot);
-            playingState.inventory[slot] = item == null ? null : item.clone();
-        }
-        return GameItem.from(playingState.inventory[slot]);
-    }
-
-    private void captureVisibleInventory() {
-        Player player = visiblePlayer();
-        if (player != null) playingState.inventory = PlayerSnapshot.cloneItems(player.getInventory().getStorageContents());
-    }
-
-    private static void checkInventorySlot(int slot) {
-        if (slot < 0 || slot > 40) throw new IllegalArgumentException("Inventory slot must be between 0 and 40.");
-    }
-
-    private static EquipmentSlot inventoryEquipmentSlot(int slot) {
-        return switch (slot) {
-            case 36 -> EquipmentSlot.FEET;
-            case 37 -> EquipmentSlot.LEGS;
-            case 38 -> EquipmentSlot.CHEST;
-            case 39 -> EquipmentSlot.HEAD;
-            case 40 -> EquipmentSlot.OFF_HAND;
-            default -> throw new IllegalArgumentException("Not an equipment slot: " + slot);
-        };
+    public GameInventory inventory() {
+        return inventory;
     }
 
     @Override
@@ -553,7 +445,7 @@ public final class GamePlayer implements GameEntityBase {
         return player == null ? new Vector() : player.getVelocity().clone();
     }
 
-    /** Sets session-only damage protection; never writes the persistent Invulnerable NBT flag. */
+    // sets session-only damage protection; never writes the persistent Invulnerable NBT flag
     @Override
     public void setInvulnerable(boolean invulnerable) {
         playingState.invulnerable = invulnerable;
@@ -709,58 +601,33 @@ public final class GamePlayer implements GameEntityBase {
     public double attributeValue(Attribute attribute) {
         Player player = visiblePlayer();
         AttributeInstance live = player == null ? null : player.getAttribute(attribute);
-        return live != null ? live.getValue() : PlayerSnapshot.attributeValue(
-            attributeBase(attribute), playingState.attributeModifiers.getOrDefault(attribute, List.of()));
+        return live != null ? live.getValue()
+                : PlayerSnapshot.attributeValue(attributeBase(attribute), playingState.attributeModifiers.getOrDefault(attribute, List.of()));
     }
 
     @Override
     public void setItem(EquipmentSlot slot, GameItemType item) {
-        setItem(slot, item == null ? null : item.create());
+        inventory.setItem(slot, item == null ? null : item.create());
     }
 
     @Override
     public void setItem(EquipmentSlot slot, GameItem item) {
-        if (slot == null) {
-            throw new IllegalArgumentException("slot cannot be null");
-        }
-        ItemStack stack = item == null ? null : GameItemComponents.normalize(this, item.copyBukkitItem());
-        Player player = visiblePlayer();
-        if (player != null) {
-            playingState.heldItemSlot = player.getInventory().getHeldItemSlot();
-            player.getInventory().setItem(slot, stack);
-            player.updateInventory();
-        }
-        playingState.setItem(slot, stack);
+        inventory.setItem(slot, item);
     }
 
     @Override
     public GameItem getItem(EquipmentSlot slot) {
-        if (slot == null) {
-            throw new IllegalArgumentException("slot cannot be null");
-        }
-        Player player = visiblePlayer();
-        return GameItem.from(player == null ? playingState.getItem(slot) : player.getInventory().getItem(slot));
+        return inventory.getItem(slot);
     }
 
     @Override
     public void clearItems() {
-        playingState.clearInventory();
-        applyVisiblePlayer(player -> {
-            player.getInventory().clear();
-            player.getInventory().setArmorContents(new ItemStack[4]);
-            player.getInventory().setExtraContents(new ItemStack[1]);
-            player.updateInventory();
-        });
+        inventory.clear();
     }
 
     @Override
     public void clearItems(GameItem item) {
-        if (item == null) {
-            clearItems();
-            return;
-        }
-        ItemStack bukkitItem = item.copyBukkitItem();
-        clearItems(stack -> stack != null && stack.isSimilar(bukkitItem));
+        inventory.clear(item);
     }
 
     void reattach(Player player) {
@@ -782,7 +649,7 @@ public final class GamePlayer implements GameEntityBase {
         if (spectatorSession != null) {
             spectatorSession.apply(player);
         } else if (pendingDeathSpectatorLocation != null && !player.isDead()) {
-            // Reconnect can replace the vanilla post-respawn callback.
+            // reconnect can replace the vanilla post-respawn callback
             if (replaced) {
                 pendingDeathSpectatorLocation = spawnPoint;
             }
@@ -822,17 +689,17 @@ public final class GamePlayer implements GameEntityBase {
         }
 
         lastLocation = player.getLocation().clone();
-        // Detach first. From this point onward, game/module code may still run
+        // detach first From this point onward, game/module code may still run
         // during PlayerQuitEvent, but attachedPlayer() will return null and no
-        // spectator overlay can be written back onto the disconnecting entity.
+        // spectator overlay can be written back onto the disconnecting entity
         state = PlayerState.OFFLINE;
 
-        // Never let session protection become durable player data, including non-spectators.
+        // never let session protection become durable player data, including non-spectators
         player.setInvulnerable(false);
 
-        // Spectatorship is intentionally preserved in memory across relogs.
-        // Only remove its Bukkit projection so Minecraft cannot serialize
-        // spectator flight/inventory state or any legacy projection bits.
+        // spectatorship is intentionally preserved in memory across relogs
+        // only remove its Bukkit projection so Minecraft cannot serialize
+        // spectator flight/inventory state or any legacy projection bits
         if (logicalSpectator) {
             if (spectatorSession != null) {
                 spectatorSession.detach(player);
@@ -890,7 +757,9 @@ public final class GamePlayer implements GameEntityBase {
     }
 
     void detachAfterWorldExit(Player player) {
-        if(originalSkin != null && player != null) player.setPlayerProfile(originalSkin);
+        if (originalSkin != null && player != null) {
+            player.setPlayerProfile(originalSkin);
+        }
         originalSkin = null;
         cancelRespawn();
         pendingDeathSpectatorLocation = null;
@@ -913,10 +782,12 @@ public final class GamePlayer implements GameEntityBase {
         return location;
     }
 
-    private void respawnNow(GameLocation location) { respawnNow(() -> location); }
+    private void respawnNow(GameLocation location) {
+        respawnNow(() -> location);
+    }
 
     private void respawnNow(Supplier<GameLocation> prepare) {
-        // RODO: Reset before the game callback so its fresh effects and kit survive restoration.
+        // reset before the game callback so its fresh effects and kit survive restoration
         GameLocation location = playingState.prepareRespawn(maxHealth(), prepare);
         checkedRespawnLocation(location);
         Player player = attachedPlayer();
@@ -938,10 +809,8 @@ public final class GamePlayer implements GameEntityBase {
 
     private void showRespawnActionbar(int remainingTicks) {
         int remainingSeconds = Math.max(0, (remainingTicks + 19) / 20);
-        module().uiManager().actionbar(
-            this,
-            Component.text("Respawning in " + String.format("%02d:%02d", remainingSeconds / 60, remainingSeconds % 60), NamedTextColor.GREEN)
-        );
+        module().uiManager().actionbar(this,
+                Component.text("Respawning in " + String.format("%02d:%02d", remainingSeconds / 60, remainingSeconds % 60), NamedTextColor.GREEN));
     }
 
     private void captureVisiblePlayingState() {
@@ -968,23 +837,15 @@ public final class GamePlayer implements GameEntityBase {
         }
     }
 
-    private void clearItems(java.util.function.Predicate<ItemStack> matcher) {
-        playingState.clearItems(matcher);
-        applyVisiblePlayer(player -> {
-            clearInventoryItems(player.getInventory().getStorageContents(), matcher, player.getInventory()::setStorageContents);
-            clearInventoryItems(player.getInventory().getArmorContents(), matcher, player.getInventory()::setArmorContents);
-            clearInventoryItems(player.getInventory().getExtraContents(), matcher, player.getInventory()::setExtraContents);
-            player.updateInventory();
-        });
-    }
-
     private void enterSpectator(GameLocation location) {
         Player player = attachedPlayer();
         if (player != null && player.isDead()) {
             pendingDeathSpectatorLocation = location == null ? locationOrSpawn() : location;
             Bukkit.getScheduler().runTask(JavaPlugin.getPlugin(Donutgame.class), () -> {
                 Player current = attachedPlayer();
-                if (module.acceptsLiveOperations() && pendingDeathSpectatorLocation != null && current != null && current.isDead()) current.spigot().respawn();
+                if (module.acceptsLiveOperations() && pendingDeathSpectatorLocation != null && current != null && current.isDead()) {
+                    current.spigot().respawn();
+                }
             });
             return;
         }
@@ -1021,7 +882,7 @@ public final class GamePlayer implements GameEntityBase {
             } else {
                 SpectatorProjection.applyNonSpectatorOverlay(player, playingState);
             }
-            // Reconcile visibility even if a previous session was already closed.
+            // reconcile visibility even if a previous session was already closed
             JavaPlugin.getPlugin(Donutgame.class).spectatorService().hideSpectator(player);
             assertPhysicalPlayingOverlay(player, "playing state restore");
             player.updateInventory();
@@ -1044,12 +905,10 @@ public final class GamePlayer implements GameEntityBase {
         if (!SpectatorProjection.matches(player, playingState)) {
             String differences = SpectatorProjection.describeMismatch(player, playingState);
             module.logError(
-                "Spectator cleanup failed for " + player.getName() + " (" + uuid + ") during " + transition
-                    + ". Remaining mismatch: " + differences
-                    + "; physical={" + SpectatorProjection.describePhysical(player) + "}"
-                    + "; expected={" + SpectatorProjection.describeExpected(playingState) + "}",
-                new IllegalStateException("Spectator projection could not be fully cleared")
-            );
+                    "Spectator cleanup failed for " + player.getName() + " (" + uuid + ") during " + transition + ". Remaining mismatch: " + differences
+                            + "; physical={" + SpectatorProjection.describePhysical(player) + "}" + "; expected={"
+                            + SpectatorProjection.describeExpected(playingState) + "}",
+                    new IllegalStateException("Spectator projection could not be fully cleared"));
             scheduleSpectatorOverlayRepair(transition);
         }
     }
@@ -1068,7 +927,7 @@ public final class GamePlayer implements GameEntityBase {
         playingState.restoreAliveDefaults(maxHealth());
     }
 
-    private void capturePlayingState(Player player) {
+    void capturePlayingState(Player player) {
         if (player == null) {
             return;
         }
@@ -1089,13 +948,10 @@ public final class GamePlayer implements GameEntityBase {
             player.setNoDamageTicks(0);
             player.updateInventory();
             if (!SpectatorProjection.matches(player, playingState)) {
-                module.logError(
-                    "Spectator cleanup still has a physical mismatch for " + player.getName() + " (" + uuid + ") after deferred "
-                        + transition + " repair. Remaining mismatch: " + SpectatorProjection.describeMismatch(player, playingState)
-                        + "; physical={" + SpectatorProjection.describePhysical(player) + "}"
-                        + "; expected={" + SpectatorProjection.describeExpected(playingState) + "}",
-                    new IllegalStateException("Deferred spectator projection repair did not fully clear")
-                );
+                module.logError("Spectator cleanup still has a physical mismatch for " + player.getName() + " (" + uuid + ") after deferred " + transition
+                        + " repair. Remaining mismatch: " + SpectatorProjection.describeMismatch(player, playingState) + "; physical={"
+                        + SpectatorProjection.describePhysical(player) + "}" + "; expected={" + SpectatorProjection.describeExpected(playingState) + "}",
+                        new IllegalStateException("Deferred spectator projection repair did not fully clear"));
             }
         });
     }
@@ -1104,7 +960,7 @@ public final class GamePlayer implements GameEntityBase {
         return state == PlayerState.ONLINE ? bukkitPlayer() : null;
     }
 
-    private Player visiblePlayer() {
+    Player visiblePlayer() {
         Player player = attachedPlayer();
         return player != null && !isSpectator() ? player : null;
     }
@@ -1123,19 +979,6 @@ public final class GamePlayer implements GameEntityBase {
                 action.accept(instance);
             }
         });
-    }
-
-    private void clearInventoryItems(
-        ItemStack[] items,
-        java.util.function.Predicate<ItemStack> matcher,
-        Consumer<ItemStack[]> setter
-    ) {
-        for (int index = 0; index < items.length; index++) {
-            if (matcher.test(items[index])) {
-                items[index] = null;
-            }
-        }
-        setter.accept(items);
     }
 
     private GameLocation locationOrSpawn() {

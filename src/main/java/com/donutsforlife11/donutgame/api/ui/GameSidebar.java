@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.donutgame.api.player.GamePlayerHandle;
 import com.donutsforlife11.donutgame.api.time.GameTimer;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameScope;
 
 import fr.mrmicky.fastboard.adventure.FastBoard;
@@ -39,8 +39,7 @@ public class GameSidebar {
     GameSidebar(GameModule module) {
         this.module = module;
         this.viewers = () -> List.copyOf(module.playerManager().getPlayers());
-        this.title = () -> Component.text(module.name(), NamedTextColor.GOLD, TextDecoration.BOLD)
-            .shadowColor(ShadowColor.shadowColor(0, 0, 0, 128));
+        this.title = () -> Component.text(module.name(), NamedTextColor.GOLD, TextDecoration.BOLD).shadowColor(ShadowColor.shadowColor(0, 0, 0, 128));
     }
 
     public GameSidebar setViewers(Collection<GamePlayer> viewers) {
@@ -185,7 +184,9 @@ public class GameSidebar {
             var previousScoreboard = viewerScoreboards.put(viewer.uuid(), scoreboard);
             if (previousScoreboard != null && previousScoreboard != scoreboard) {
                 var oldBoard = boards.remove(viewer.uuid());
-                if (oldBoard != null) oldBoard.delete();
+                if (oldBoard != null) {
+                    oldBoard.delete();
+                }
                 snapshots.remove(viewer.uuid());
             }
             FastBoard board = boards.computeIfAbsent(viewer.uuid(), ignored -> new FastBoard(GamePlayerHandle.requireBukkitPlayer(viewer)));
@@ -218,9 +219,7 @@ public class GameSidebar {
         if (refreshInterval == 0 || refreshTimer != null) {
             return;
         }
-        refreshTimer = module.timeManager().newTimer()
-            .onTick(refreshInterval, ignored -> refresh())
-            .start();
+        refreshTimer = module.timeManager().newTimer().onTick(refreshInterval, ignored -> refresh()).start();
     }
 
     private void stopRefreshTimer() {

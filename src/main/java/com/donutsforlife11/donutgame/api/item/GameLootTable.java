@@ -10,7 +10,7 @@ import org.bukkit.loot.LootTable;
 
 import com.donutsforlife11.donutgame.api.map.GameLocationHandle;
 import com.donutsforlife11.donutgame.api.map.GameWorld;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 public final class GameLootTable {
     private final GameModule owner;
@@ -27,8 +27,7 @@ public final class GameLootTable {
 
     public List<GameItem> roll(long seed) {
         var location = GameLocationHandle.bukkitLocation(owner.world().getSpawnLocation());
-        return table.populateLoot(new Random(seed), new LootContext.Builder(location).build())
-            .stream().map(GameItem::from).toList();
+        return table.populateLoot(new Random(seed), new LootContext.Builder(location).build()).stream().map(GameItem::from).toList();
     }
 
     LootTable resolve(GameWorld world) {

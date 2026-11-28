@@ -38,7 +38,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 
 final class SpeedZonePlayers {
-    private static final int SPEED_AMPLIFIER = 1; // Speed II
+    private static final int SPEED_AMPLIFIER = 1; // speed II
     private static final int PLAYER_VISIBILITY_SLOT = 8;
 
     private final SpeedZone game;
@@ -209,9 +209,7 @@ final class SpeedZonePlayers {
         if (aliveTeams.size() > 1) {
             return;
         }
-        Collection<GamePlayer> winners = aliveTeams.isEmpty()
-            ? List.of()
-            : aliveTeams.iterator().next().getPlayers();
+        Collection<GamePlayer> winners = aliveTeams.isEmpty() ? List.of() : aliveTeams.iterator().next().getPlayers();
         game.finish(winners);
     }
 
@@ -245,7 +243,7 @@ final class SpeedZonePlayers {
         item.setData(GameItemComponents.PLAYER_VISIBILITY_TOGGLE, (byte) 1);
         item.setData(GameItemComponents.UNDROPPABLE, (byte) 1);
         item.setData(GameItemComponents.PLAYER_VISIBILITY_MODE, PlayerVisibilityMode.EVERYONE.key());
-        player.setHotbarItem(PLAYER_VISIBILITY_SLOT, item);
+        player.inventory().setHotbar(PLAYER_VISIBILITY_SLOT, item);
     }
 
     private List<String> parseModifierList(Object value) {

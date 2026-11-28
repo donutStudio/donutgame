@@ -1,18 +1,13 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.io.File;
 
 import org.bukkit.configuration.file.YamlConfiguration;
 
-public record GameModuleDescriptor(
-    String id,
-    String mainClass,
-    String name,
-    Class<? extends GameModule> moduleClass,
-    String configText,
-    File file,
-    File directory
-) {
+public record GameModuleDescriptor(String id, String mainClass, String name, Class<? extends GameModule> moduleClass, String configText, File file,
+        File directory) {
     public YamlConfiguration createConfig() {
         YamlConfiguration config = new YamlConfiguration();
         try {

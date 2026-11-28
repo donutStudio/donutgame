@@ -28,7 +28,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.Plugin;
 
 import com.donutsforlife11.donutgame.Donutgame;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.game.GameModuleDescriptor;
 import com.donutsforlife11.donutgame.internal.map.GameMapDescriptor;
 import com.donutsforlife11.donutgame.internal.map.GameMapDescriptor.BackingType;
@@ -117,8 +117,11 @@ public class FileService {
         }
         moduleLoaders.clear();
         for (Path snapshot : moduleSnapshots) {
-            try { Files.deleteIfExists(snapshot); }
-            catch (IOException e) { plugin.getLogger().warning("Could not remove module snapshot: " + e.getMessage()); }
+            try {
+                Files.deleteIfExists(snapshot);
+            } catch (IOException e) {
+                plugin.getLogger().warning("Could not remove module snapshot: " + e.getMessage());
+            }
         }
         moduleSnapshots.clear();
     }
@@ -168,23 +171,15 @@ public class FileService {
 
     private GameMapDescriptor extractMapData(File gameMap) throws IOException {
         Path normalizedPath = gameMap.toPath().toAbsolutePath().normalize();
-        Path runtimeMapFolder = runtimeFolder.toPath()
-            .resolve("maps")
-            .resolve(stripExtension(sanitizeFileName(gameMap.getName())))
-            .toAbsolutePath()
-            .normalize();
+        Path runtimeMapFolder = runtimeFolder.toPath().resolve("maps").resolve(stripExtension(sanitizeFileName(gameMap.getName()))).toAbsolutePath()
+                .normalize();
 
         try (InputStream inputStream = Files.newInputStream(normalizedPath)) {
             return readMapDescriptor(inputStream, normalizedPath, runtimeMapFolder, gameMap.getName());
         }
     }
 
-    private GameMapDescriptor readMapDescriptor(
-        InputStream inputStream,
-        Path mapPath,
-        Path runtimeMapFolder,
-        String sourceName
-    ) throws IOException {
+    private GameMapDescriptor readMapDescriptor(InputStream inputStream, Path mapPath, Path runtimeMapFolder, String sourceName) throws IOException {
         byte[] metadataBytes = null;
         String assetName = null;
         BackingType backingType = BackingType.NONE;
@@ -204,16 +199,9 @@ public class FileService {
                 if (entryName.startsWith("submaps/") && entryName.endsWith(".dmap")) {
                     byte[] submapBytes = zipInputStream.readAllBytes();
                     String submapFileName = entryName.substring(entryName.lastIndexOf('/') + 1);
-                    Path submapRuntimeFolder = runtimeMapFolder
-                        .resolve("submaps")
-                        .resolve(stripExtension(sanitizeFileName(submapFileName)))
-                        .normalize();
-                    GameMapDescriptor submap = readMapDescriptor(
-                        new ByteArrayInputStream(submapBytes),
-                        mapPath,
-                        submapRuntimeFolder,
-                        sourceName + ":" + submapFileName
-                    );
+                    Path submapRuntimeFolder = runtimeMapFolder.resolve("submaps").resolve(stripExtension(sanitizeFileName(submapFileName))).normalize();
+                    GameMapDescriptor submap = readMapDescriptor(new ByteArrayInputStream(submapBytes), mapPath, submapRuntimeFolder,
+                            sourceName + ":" + submapFileName);
                     if (submaps.putIfAbsent(submap.id(), submap) != null) {
                         throw new IllegalStateException("Map " + sourceName + " contains duplicate submap id '" + submap.id() + "'.");
                     }
@@ -241,47 +229,43 @@ public class FileService {
 
         GameWorldDescriptor backingWorld = null;
         if (backingType != BackingType.NONE) {
-            backingWorld = new GameWorldDescriptor(
-                GameMapDescriptor.DEFAULT_WORLD_ID,
-                backingType,
-                assetName,
-                runtimeMapFolder.resolve(assetName).normalize()
-            );
+            backingWorld = new GameWorldDescriptor(GameMapDescriptor.DEFAULT_WORLD_ID, backingType, assetName, runtimeMapFolder.resolve(assetName).normalize());
         }
 
-        return new GameMapDescriptor(
-            id,
-            config.getString("name", id),
-            config.getStringList("tags"),
-            mapPath,
-            runtimeMapFolder,
-            "map.yml",
-            new String(metadataBytes, StandardCharsets.UTF_8),
-            backingWorld,
-            submaps
-        );
+        return new GameMapDescriptor(id, config.getString("name", id), config.getStringList("tags"), mapPath, runtimeMapFolder, "map.yml",
+                new String(metadataBytes, StandardCharsets.UTF_8), backingWorld, submaps);
     }
 
     private boolean isMapAsset(String entryName) {
-        return entryName.toLowerCase(Locale.ROOT).endsWith(".slime")
-            || entryName.toLowerCase(Locale.ROOT).endsWith(".schem");
+        return entryName.toLowerCase(Locale.ROOT).endsWith(".slime") || entryName.toLowerCase(Locale.ROOT).endsWith(".schem");
     }
 
     private BackingType backingType(String entryName) {
         String lowerName = entryName.toLowerCase(Locale.ROOT);
-        if (lowerName.endsWith(".slime")) return BackingType.WORLD;
-        if (lowerName.endsWith(".schem")) return BackingType.SCHEMATIC;
+        if (lowerName.endsWith(".slime")) {
+            return BackingType.WORLD;
+        }
+        if (lowerName.endsWith(".schem")) {
+            return BackingType.SCHEMATIC;
+        }
         return BackingType.NONE;
     }
 
     private List<File> getFolderContentsRecursive(File folder, String extension) {
-        if (!folder.exists()) folder.mkdirs();
+        if (!folder.exists()) {
+            folder.mkdirs();
+        }
         File[] fileList = folder.listFiles();
-        if (fileList == null) return List.of();
+        if (fileList == null) {
+            return List.of();
+        }
         List<File> files = new ArrayList<>();
         for (File file : fileList) {
-            if (file.isDirectory()) files.addAll(getFolderContentsRecursive(file, extension));
-            else if (extension == null || file.getName().toLowerCase(Locale.ROOT).endsWith(extension)) files.add(file);
+            if (file.isDirectory()) {
+                files.addAll(getFolderContentsRecursive(file, extension));
+            } else if (extension == null || file.getName().toLowerCase(Locale.ROOT).endsWith(extension)) {
+                files.add(file);
+            }
         }
         files.sort(Comparator.comparing(file -> file.getAbsolutePath()));
         return files;
@@ -299,7 +283,9 @@ public class FileService {
 
     public GameMapDescriptor getGameMapDescriptor(String id) {
         GameMapDescriptor descriptor = gameMaps.get(id);
-        if (descriptor == null) throw new IllegalArgumentException("Unknown map id: " + id);
+        if (descriptor == null) {
+            throw new IllegalArgumentException("Unknown map id: " + id);
+        }
         return descriptor;
     }
 

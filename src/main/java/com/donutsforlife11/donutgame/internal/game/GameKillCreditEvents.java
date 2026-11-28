@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumSet;
@@ -291,7 +293,8 @@ public class GameKillCreditEvents implements Listener {
             icons.add(meleeIcon(event));
         } else if (damageType == DamageType.EXPLOSION || damageType == DamageType.PLAYER_EXPLOSION) {
             icons.add(KillIcon.EXPLOSION);
-        } else if (damageType == DamageType.ON_FIRE || damageType == DamageType.IN_FIRE || damageType == DamageType.LAVA || damageType == DamageType.HOT_FLOOR) {
+        } else if (damageType == DamageType.ON_FIRE || damageType == DamageType.IN_FIRE || damageType == DamageType.LAVA
+                || damageType == DamageType.HOT_FLOOR) {
             icons.add(KillIcon.FIRE);
         } else if (damageType == DamageType.MAGIC || damageType == DamageType.INDIRECT_MAGIC) {
             icons.add(KillIcon.POTION);
@@ -316,7 +319,8 @@ public class GameKillCreditEvents implements Listener {
                 icons.add(KillIcon.BOW);
             }
         }
-        if (credit != null && !credit.blockExpired() && (damageType == DamageType.LAVA || damageType == DamageType.ON_FIRE || damageType == DamageType.IN_FIRE)) {
+        if (credit != null && !credit.blockExpired()
+                && (damageType == DamageType.LAVA || damageType == DamageType.ON_FIRE || damageType == DamageType.IN_FIRE)) {
             icons.add(KillIcon.FIRE);
         }
         return icons;
@@ -440,9 +444,7 @@ public class GameKillCreditEvents implements Listener {
         if (hasIcon) {
             component = component.append(Component.text(" "));
         }
-        component = component
-            .append(Component.text(targetName + " ", targetColor))
-            .append(Component.object(ObjectContents.playerHead(target)));
+        component = component.append(Component.text(targetName + " ", targetColor)).append(Component.object(ObjectContents.playerHead(target)));
         if (streak >= 2) {
             component = component.append(Component.text(" x" + streak, NamedTextColor.GOLD));
         }
@@ -453,21 +455,8 @@ public class GameKillCreditEvents implements Listener {
     }
 
     private enum KillIcon {
-        TRIDENT("🔱"),
-        SWORD("🗡"),
-        BOW("🏹"),
-        PICKAXE("⛏"),
-        SPLEEF("☒"),
-        BLOCK("☒"),
-        FIRE("🔥"),
-        FREEZE("❄"),
-        EXPLOSION("☀"),
-        FALL("☄"),
-        POTION("⚗"),
-        LIGHTNING("⚡"),
-        AXE("🪓"),
-        VOID(""),
-        FALLBACK("☠");
+        TRIDENT("🔱"), SWORD("🗡"), BOW("🏹"), PICKAXE("⛏"), SPLEEF("☒"), BLOCK("☒"), FIRE("🔥"), FREEZE("❄"), EXPLOSION("☀"), FALL("☄"), POTION("⚗"),
+        LIGHTNING("⚡"), AXE("🪓"), VOID(""), FALLBACK("☠");
 
         private final String text;
 

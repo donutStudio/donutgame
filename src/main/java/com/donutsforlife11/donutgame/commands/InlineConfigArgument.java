@@ -20,10 +20,10 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import io.papermc.paper.command.brigadier.argument.CustomArgumentType;
 
 final class InlineConfigArgument implements CustomArgumentType<String, String> {
-    private static final SimpleCommandExceptionType ERROR_EXPECTED_CONFIG =
-        new SimpleCommandExceptionType(new LiteralMessage("Expected config object like {...}"));
-    private static final SimpleCommandExceptionType ERROR_UNCLOSED_CONFIG =
-        new SimpleCommandExceptionType(new LiteralMessage("Unclosed config overrides. Missing closing }."));
+    private static final SimpleCommandExceptionType ERROR_EXPECTED_CONFIG = new SimpleCommandExceptionType(
+            new LiteralMessage("Expected config object like {...}"));
+    private static final SimpleCommandExceptionType ERROR_UNCLOSED_CONFIG = new SimpleCommandExceptionType(
+            new LiteralMessage("Unclosed config overrides. Missing closing }."));
 
     private final SuggestionProvider suggestionProvider;
 
@@ -322,10 +322,10 @@ final class InlineConfigArgument implements CustomArgumentType<String, String> {
                 char current = input.charAt(index++);
                 if (escaping) {
                     builder.append(switch (current) {
-                        case 'n' -> '\n';
-                        case 'r' -> '\r';
-                        case 't' -> '\t';
-                        default -> current;
+                    case 'n' -> '\n';
+                    case 'r' -> '\r';
+                    case 't' -> '\t';
+                    default -> current;
                     });
                     escaping = false;
                     continue;

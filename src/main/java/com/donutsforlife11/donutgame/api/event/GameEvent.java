@@ -28,9 +28,9 @@ import com.donutsforlife11.donutgame.api.map.GameBlock;
 import com.donutsforlife11.donutgame.api.map.GameLocation;
 import com.donutsforlife11.donutgame.api.map.GameLocationHandle;
 import com.donutsforlife11.donutgame.api.player.GamePlayer;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
-/** Scoped event view. Use it during its handler; unsupported properties throw. */
+// scoped event view Use it during its handler; unsupported properties throw
 public final class GameEvent<E extends Event> extends PaperEventMethods {
     private final E event;
     private final GameModule module;
@@ -47,7 +47,9 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
 
     public GamePlayer getPlayer() {
         checkOpen();
-        if (event instanceof GamePlayerLeaveEvent leave) return leave.gamePlayer();
+        if (event instanceof GamePlayerLeaveEvent leave) {
+            return leave.gamePlayer();
+        }
         if (event instanceof PlayerEvent playerEvent) {
             return module.playerManager().getPlayer(playerEvent.getPlayer().getUniqueId());
         }
@@ -85,14 +87,13 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
         if (killer == null && death.getDamageSource().getCausingEntity() instanceof Player player) {
             killer = player;
         }
-        return killer == null || !GameEventRegistrar.owns(module, killer.getWorld()) ? null
-            : module.playerManager().getPlayer(killer.getUniqueId());
+        return killer == null || !GameEventRegistrar.owns(module, killer.getWorld()) ? null : module.playerManager().getPlayer(killer.getUniqueId());
     }
 
     public GamePlayer getAttacker() {
         Entity causing = require(org.bukkit.event.entity.EntityDamageEvent.class).getDamageSource().getCausingEntity();
-        return causing instanceof Player player && GameEventRegistrar.owns(module, player.getWorld())
-            ? module.playerManager().getPlayer(player.getUniqueId()) : null;
+        return causing instanceof Player player && GameEventRegistrar.owns(module, player.getWorld()) ? module.playerManager().getPlayer(player.getUniqueId())
+                : null;
     }
 
     public boolean isSneaking() {
@@ -102,40 +103,58 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
     public boolean isArrowDamage() {
         return event instanceof org.bukkit.event.entity.EntityDamageByEntityEvent damage && damage.getDamager() instanceof org.bukkit.entity.AbstractArrow;
     }
+
     public double projectileImpactDamage() {
         var projectile = require(org.bukkit.event.entity.ProjectileHitEvent.class).getEntity();
-        return projectile instanceof org.bukkit.entity.AbstractArrow arrow ? Math.ceil(arrow.getDamage()*arrow.getVelocity().length()) : 0;
+        return projectile instanceof org.bukkit.entity.AbstractArrow arrow ? Math.ceil(arrow.getDamage() * arrow.getVelocity().length()) : 0;
     }
+
     public GamePlayer getShooter() {
         Entity source = require(EntityEvent.class).getEntity();
-        if (!(source instanceof org.bukkit.entity.Projectile projectile) || !(projectile.getShooter() instanceof Player player)) return null;
+        if (!(source instanceof org.bukkit.entity.Projectile projectile) || !(projectile.getShooter() instanceof Player player)) {
+            return null;
+        }
         return GameEventRegistrar.owns(module, player.getWorld()) ? module.playerManager().getPlayer(player.getUniqueId()) : null;
     }
 
     public GameBlock getBlock() {
-        if (event instanceof org.bukkit.event.entity.EntityChangeBlockEvent change) return wrapBlock(change.getBlock());
-        if (event instanceof org.bukkit.event.player.PlayerBucketEvent bucket) return wrapBlock(bucket.getBlock());
+        if (event instanceof org.bukkit.event.entity.EntityChangeBlockEvent change) {
+            return wrapBlock(change.getBlock());
+        }
+        if (event instanceof org.bukkit.event.player.PlayerBucketEvent bucket) {
+            return wrapBlock(bucket.getBlock());
+        }
         return wrapBlock(require(BlockEvent.class).getBlock());
     }
 
     public java.util.List<GameBlock> getModifiedBlocks() {
         checkOpen();
-        if (event instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi)
+        if (event instanceof org.bukkit.event.block.BlockMultiPlaceEvent multi) {
             return multi.getReplacedBlockStates().stream().map(state -> wrapBlock(state.getBlock())).toList();
-        if (event instanceof org.bukkit.event.block.BlockPistonExtendEvent piston)
+        }
+        if (event instanceof org.bukkit.event.block.BlockPistonExtendEvent piston) {
             return piston.getBlocks().stream().map(this::wrapBlock).toList();
-        if (event instanceof org.bukkit.event.block.BlockPistonRetractEvent piston)
+        }
+        if (event instanceof org.bukkit.event.block.BlockPistonRetractEvent piston) {
             return piston.getBlocks().stream().map(this::wrapBlock).toList();
+        }
         var states = event instanceof org.bukkit.event.world.StructureGrowEvent grow ? grow.getBlocks()
-            : require(org.bukkit.event.block.BlockFertilizeEvent.class).getBlocks();
+                : require(org.bukkit.event.block.BlockFertilizeEvent.class).getBlocks();
         return states.stream().map(state -> wrapBlock(state.getBlock())).toList();
     }
 
-    public org.bukkit.block.BlockFace getDirection() { return require(org.bukkit.event.block.BlockPistonEvent.class).getDirection(); }
-    public GameBlock getToBlock() { return wrapBlock(require(org.bukkit.event.block.BlockFromToEvent.class).getToBlock()); }
+    public org.bukkit.block.BlockFace getDirection() {
+        return require(org.bukkit.event.block.BlockPistonEvent.class).getDirection();
+    }
+
+    public GameBlock getToBlock() {
+        return wrapBlock(require(org.bukkit.event.block.BlockFromToEvent.class).getToBlock());
+    }
+
     public org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason getSpawnReason() {
         return require(org.bukkit.event.entity.CreatureSpawnEvent.class).getSpawnReason();
     }
+
     public void addDrop(com.donutsforlife11.donutgame.api.item.GameItem item) {
         require(EntityDeathEvent.class).getDrops().add(item.copyBukkitItem());
     }
@@ -191,8 +210,7 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
     public void removeBlocksIf(Predicate<? super GameBlock> predicate) {
         checkOpen();
         Objects.requireNonNull(predicate, "predicate");
-        List<Block> blocks = event instanceof EntityExplodeEvent explosion ? explosion.blockList()
-            : require(BlockExplodeEvent.class).blockList();
+        List<Block> blocks = event instanceof EntityExplodeEvent explosion ? explosion.blockList() : require(BlockExplodeEvent.class).blockList();
         if (blocks.stream().anyMatch(block -> !GameEventRegistrar.owns(module, block.getWorld()))) {
             throw new IllegalStateException("Explosion contains blocks from another world.");
         }

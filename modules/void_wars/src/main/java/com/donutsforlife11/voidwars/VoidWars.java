@@ -11,7 +11,7 @@ import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.donutgame.api.team.GameTeam;
 import com.donutsforlife11.donutgame.api.time.GameTimer;
 import com.donutsforlife11.donutgame.api.ui.GameSound;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -102,9 +102,7 @@ public class VoidWars extends GameModule {
         for (GamePlayer player : playerManager().getPlayers()) {
             player.removePotionEffect(PotionEffectType.INVISIBILITY);
         }
-        roundTimer = timeManager().newTimer()
-            .onTick(20, timer -> events.tickRound(timer.elapsedTicks()))
-            .start();
+        roundTimer = timeManager().newTimer().onTick(20, timer -> events.tickRound(timer.elapsedTicks())).start();
     }
 
     void endRound(Collection<GamePlayer> winners) {

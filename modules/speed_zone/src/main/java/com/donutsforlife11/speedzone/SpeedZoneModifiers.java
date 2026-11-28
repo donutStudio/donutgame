@@ -43,7 +43,7 @@ final class SpeedZoneModifiers {
             if (player.getItem(EquipmentSlot.HAND) == null) {
                 player.setItem(EquipmentSlot.HAND, trident);
             } else {
-                player.giveItem(trident);
+                player.inventory().give(trident);
             }
         });
 
@@ -54,7 +54,7 @@ final class SpeedZoneModifiers {
             if (player.getItem(EquipmentSlot.HAND) == null) {
                 player.setItem(EquipmentSlot.HAND, spear);
             } else {
-                player.giveItem(spear);
+                player.inventory().give(spear);
             }
         });
 
@@ -65,26 +65,26 @@ final class SpeedZoneModifiers {
             if (player.getItem(EquipmentSlot.HAND) == null) {
                 player.setItem(EquipmentSlot.HAND, mace);
             } else {
-                player.giveItem(mace);
+                player.inventory().give(mace);
             }
         });
 
-        register("jump_boost", "minecraft:items", "item/rabbit_foot", player ->
-            player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, PotionEffect.INFINITE_DURATION, 4, false, false, false)));
+        register("jump_boost", "minecraft:items", "item/rabbit_foot",
+                player -> player.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, PotionEffect.INFINITE_DURATION, 4, false, false, false)));
 
         register("boat", "minecraft:items", "item/oak_boat", player -> {
             GameItem boat = GameItem.of(Material.OAK_BOAT);
             if (player.getItem(EquipmentSlot.HAND) == null) {
                 player.setItem(EquipmentSlot.HAND, boat);
             } else {
-                player.giveItem(boat);
+                player.inventory().give(boat);
             }
         });
 
         register("bridge", "minecraft:blocks", "block/white_wool", player -> {
             GameItem currentHand = player.getItem(EquipmentSlot.HAND);
             if (currentHand != null) {
-                player.giveItem(currentHand);
+                player.inventory().give(currentHand);
             }
             GameItem wool = GameItem.of(Material.WHITE_WOOL);
             wool.setAmount(65);
@@ -115,7 +115,7 @@ final class SpeedZoneModifiers {
     }
 
     void apply(GamePlayer player, List<String> keys) {
-        // Give non-bridge tools first; bridge intentionally owns the active hands when combined.
+        // give non-bridge tools first; bridge intentionally owns the active hands when combined
         for (String key : keys) {
             Modifier modifier = modifiers.get(normalize(key));
             if (modifier != null && !modifier.key().equals("bridge")) {
@@ -128,15 +128,9 @@ final class SpeedZoneModifiers {
     }
 
     Component checkpointSubtitle(List<String> keys) {
-        Component result = Component.text()
-            .append(Component.text("✔", NamedTextColor.DARK_GREEN, TextDecoration.BOLD))
-            .append(Component.text(" Checkpoint Complete! ", NamedTextColor.GREEN).decoration(TextDecoration.BOLD, false))
-        .build();
-        List<Modifier> active = keys.stream()
-            .map(this::normalize)
-            .map(modifiers::get)
-            .filter(java.util.Objects::nonNull)
-            .toList();
+        Component result = Component.text().append(Component.text("✔", NamedTextColor.DARK_GREEN, TextDecoration.BOLD))
+                .append(Component.text(" Checkpoint Complete! ", NamedTextColor.GREEN).decoration(TextDecoration.BOLD, false)).build();
+        List<Modifier> active = keys.stream().map(this::normalize).map(modifiers::get).filter(java.util.Objects::nonNull).toList();
         if (active.isEmpty()) {
             return result;
         }

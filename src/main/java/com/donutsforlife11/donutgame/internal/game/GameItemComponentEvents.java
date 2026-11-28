@@ -1,5 +1,7 @@
 package com.donutsforlife11.donutgame.internal.game;
 
+import com.donutsforlife11.donutgame.api.game.GameModule;
+
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -57,10 +59,7 @@ import com.donutsforlife11.donutgame.api.team.GameTeam;
 
 public class GameItemComponentEvents implements Listener {
     private static final String VANILLA_PROJECTILE_KEY = "vanilla_projectile";
-    private static final Map<Class<? extends Projectile>, Double> SPECIAL_PROJECTILES = Map.of(
-        Snowball.class, 0.33,
-        Egg.class, 0.0001
-    );
+    private static final Map<Class<? extends Projectile>, Double> SPECIAL_PROJECTILES = Map.of(Snowball.class, 0.33, Egg.class, 0.0001);
 
     private final ModuleService moduleService;
     private final Map<UUID, PendingAutoIgnite> pendingAutoIgnites = new LinkedHashMap<>();
@@ -151,13 +150,12 @@ public class GameItemComponentEvents implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onProjectileDamage(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Projectile projectile)
-            || projectile.getPersistentDataContainer().has(vanillaProjectileKey, PersistentDataType.BYTE)
-            || !(projectile.getShooter() instanceof Player player) || gamePlayer(player) == null) {
+        if (!(event.getDamager() instanceof Projectile projectile) || projectile.getPersistentDataContainer().has(vanillaProjectileKey, PersistentDataType.BYTE)
+                || !(projectile.getShooter() instanceof Player player) || gamePlayer(player) == null) {
             return;
         }
-        // Modify the native hit rather than nesting another damage call inside impact.
-        // Keep vanilla damage when it is already higher (for example snowballs on blazes).
+        // modify the native hit rather than nesting another damage call inside impact
+        // keep vanilla damage when it is already higher (for example snowballs on blazes)
         for (Map.Entry<Class<? extends Projectile>, Double> entry : SPECIAL_PROJECTILES.entrySet()) {
             if (entry.getKey().isInstance(projectile)) {
                 event.setDamage(Math.max(event.getDamage(), entry.getValue()));
@@ -302,7 +300,7 @@ public class GameItemComponentEvents implements Listener {
                 }
             }
         }
-        // Full inventory resends can interrupt held-use weapons and consumables.
+        // full inventory resends can interrupt held-use weapons and consumables
         if (changed) {
             player.updateInventory();
         }
@@ -339,9 +337,7 @@ public class GameItemComponentEvents implements Listener {
     }
 
     private ItemStack itemInHand(Player player, EquipmentSlot hand) {
-        return hand == EquipmentSlot.OFF_HAND
-            ? player.getInventory().getItemInOffHand()
-            : player.getInventory().getItemInMainHand();
+        return hand == EquipmentSlot.OFF_HAND ? player.getInventory().getItemInOffHand() : player.getInventory().getItemInMainHand();
     }
 
     private void setItemInHand(Player player, EquipmentSlot hand, ItemStack item) {
@@ -366,9 +362,9 @@ public class GameItemComponentEvents implements Listener {
         boolean teamModeAvailable = teamModeAvailable(gamePlayer);
         if (teamModeAvailable) {
             return switch (current) {
-                case EVERYONE -> PlayerVisibilityMode.TEAM_ONLY;
-                case TEAM_ONLY -> PlayerVisibilityMode.SELF_ONLY;
-                case SELF_ONLY -> PlayerVisibilityMode.EVERYONE;
+            case EVERYONE -> PlayerVisibilityMode.TEAM_ONLY;
+            case TEAM_ONLY -> PlayerVisibilityMode.SELF_ONLY;
+            case SELF_ONLY -> PlayerVisibilityMode.EVERYONE;
             };
         }
         return current == PlayerVisibilityMode.EVERYONE ? PlayerVisibilityMode.SELF_ONLY : PlayerVisibilityMode.EVERYONE;
@@ -412,9 +408,9 @@ public class GameItemComponentEvents implements Listener {
                 continue;
             }
             boolean visible = switch (mode) {
-                case EVERYONE -> !target.isSpectator();
-                case TEAM_ONLY -> !target.isSpectator() && viewerTeam != null && viewerTeam == target.getTeam();
-                case SELF_ONLY -> false;
+            case EVERYONE -> !target.isSpectator();
+            case TEAM_ONLY -> !target.isSpectator() && viewerTeam != null && viewerTeam == target.getTeam();
+            case SELF_ONLY -> false;
             };
             if (visible) {
                 bukkitViewer.showEntity(moduleService.plugin(), bukkitTarget);

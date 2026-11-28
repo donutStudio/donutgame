@@ -6,10 +6,7 @@ import java.util.concurrent.CompletableFuture;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
-/**
- * Internal bridge for framework code that must register or resolve Paper players.
- * Game modules should work with {@link GamePlayer} instances from scoped APIs.
- */
+// internal bridge for framework code that must register or resolve Paper players Game modules should work with GamePlayer instances from scoped APIs
 public final class PlayerManagerHandle {
     private PlayerManagerHandle() {
     }

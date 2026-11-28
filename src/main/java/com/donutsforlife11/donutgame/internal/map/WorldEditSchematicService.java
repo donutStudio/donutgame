@@ -47,10 +47,8 @@ final class WorldEditSchematicService implements SchematicService {
                 holder.setTransform(holder.getTransform().combine(new AffineTransform().rotateY(rotation.degrees())));
             }
             try (EditSession editSession = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
-                Operations.complete(holder.createPaste(editSession)
-                    .to(adjustedPastePosition(minCorner, rotation, cached.metadata()))
-                    .ignoreAirBlocks(false)
-                    .build());
+                Operations.complete(
+                        holder.createPaste(editSession).to(adjustedPastePosition(minCorner, rotation, cached.metadata())).ignoreAirBlocks(false).build());
             }
             future.complete(cached.metadata());
         }, future);
@@ -74,10 +72,10 @@ final class WorldEditSchematicService implements SchematicService {
         int y = minCorner.getBlockY();
         int z = minCorner.getBlockZ();
         return switch (rotation) {
-            case DEG_0 -> BlockVector3.at(x, y, z);
-            case DEG_90 -> BlockVector3.at(x, y, z + width - 1);
-            case DEG_180 -> BlockVector3.at(x + width - 1, y, z + depth - 1);
-            case DEG_270 -> BlockVector3.at(x + depth - 1, y, z);
+        case DEG_0 -> BlockVector3.at(x, y, z);
+        case DEG_90 -> BlockVector3.at(x, y, z + width - 1);
+        case DEG_180 -> BlockVector3.at(x + width - 1, y, z + depth - 1);
+        case DEG_270 -> BlockVector3.at(x + depth - 1, y, z);
         };
     }
 
@@ -100,11 +98,8 @@ final class WorldEditSchematicService implements SchematicService {
             BlockVector3 min = clipboard.getRegion().getMinimumPoint();
             BlockVector3 max = clipboard.getRegion().getMaximumPoint();
             clipboard.setOrigin(min);
-            CachedClipboard loaded = new CachedClipboard(
-                lastModified,
-                clipboard,
-                new SchematicMetadata(max.x() - min.x() + 1, max.y() - min.y() + 1, max.z() - min.z() + 1)
-            );
+            CachedClipboard loaded = new CachedClipboard(lastModified, clipboard,
+                    new SchematicMetadata(max.x() - min.x() + 1, max.y() - min.y() + 1, max.z() - min.z() + 1));
             clipboardCache.put(normalizedPath, loaded);
             return loaded;
         } catch (IOException exception) {

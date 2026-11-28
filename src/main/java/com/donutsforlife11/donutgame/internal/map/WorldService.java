@@ -22,7 +22,7 @@ import org.bukkit.plugin.Plugin;
 import com.donutsforlife11.donutgame.api.map.GameWorld;
 import com.donutsforlife11.donutgame.api.map.GameWorldHandle;
 import com.donutsforlife11.donutgame.api.map.MapRotation;
-import com.donutsforlife11.donutgame.internal.game.GameModule;
+import com.donutsforlife11.donutgame.api.game.GameModule;
 import com.donutsforlife11.donutgame.internal.player.PlayerWorldStateService;
 import com.infernalsuite.asp.api.AdvancedSlimePaperAPI;
 import com.infernalsuite.asp.api.loaders.SlimeLoader;
@@ -31,6 +31,7 @@ import com.infernalsuite.asp.api.world.SlimeWorldInstance;
 import com.infernalsuite.asp.api.world.properties.SlimeProperties;
 import com.infernalsuite.asp.api.world.properties.SlimePropertyMap;
 import com.infernalsuite.asp.loaders.file.FileLoader;
+
 public class WorldService {
     private final AdvancedSlimePaperAPI asp = AdvancedSlimePaperAPI.instance();
     private final Plugin plugin;
@@ -55,20 +56,12 @@ public class WorldService {
                 SlimePropertyMap properties = new SlimePropertyMap();
                 properties.setValue(SlimeProperties.WORLD_TYPE, "FLAT");
                 properties.setValue(SlimeProperties.ENVIRONMENT, "normal");
-                SlimeWorld template = asp.readWorld(
-                    loader,
-                    stripExtension(slimeFile.getFileName().toString()),
-                    true,
-                    properties
-                );
+                SlimeWorld template = asp.readWorld(loader, stripExtension(slimeFile.getFileName().toString()), true, properties);
                 runSync(() -> {
                     if (Bukkit.getWorld(worldName) != null) {
-                        throw new IllegalStateException(
-                            "World " + worldName + " is already loaded."
-                        );
+                        throw new IllegalStateException("World " + worldName + " is already loaded.");
                     }
-                    SlimeWorldInstance instance =
-                        asp.loadWorld(template.clone(worldName), true);
+                    SlimeWorldInstance instance = asp.loadWorld(template.clone(worldName), true);
                     World world = instance.getBukkitWorld();
                     configureWorld(world);
                     ownedWorldNames.add(world.getName());
@@ -99,18 +92,28 @@ public class WorldService {
         moduleIndexesByWorldName.put(world.getName(), module.index());
     }
 
+    public Integer ownerIndex(World world) {
+        return world == null ? null : moduleIndexesByWorldName.get(world.getName());
+    }
+
     public boolean owns(World world) {
         return world != null && ownedWorldNames.contains(world.getName());
     }
 
     public CompletableFuture<Void> unloadModuleWorld(GameModule module) {
         GameWorld gameWorld = module.world();
-        World world = GameWorldHandle.bukkitWorld(gameWorld);
-        if (world == null) {
-            return CompletableFuture.completedFuture(null);
+        World current = GameWorldHandle.bukkitWorld(gameWorld);
+        Set<String> names = new java.util.LinkedHashSet<>();
+        moduleIndexesByWorldName.forEach((name, index) -> {
+            if (index == module.index()) {
+                names.add(name);
+            }
+        });
+        if (current != null) {
+            names.add(current.getName());
         }
-        GameWorldHandle.setBukkitWorld(gameWorld, null);
-        return unloadWorld(world.getName());
+        CompletableFuture<?>[] unloading = names.stream().map(this::unloadWorld).toArray(CompletableFuture[]::new);
+        return CompletableFuture.allOf(unloading).thenRun(() -> GameWorldHandle.setBukkitWorld(gameWorld, null));
     }
 
     public CompletableFuture<Void> unloadWorld(String worldName) {
@@ -154,24 +157,22 @@ public class WorldService {
                 future.complete(null);
                 return;
             }
-            List<CompletableFuture<Boolean>> teleports = players.stream()
-                .map(player -> teleportToMatchingLocation(player, to))
-                .toList();
-            CompletableFuture.allOf(teleports.toArray(CompletableFuture[]::new))
-                .whenComplete((ignored, throwable) -> runSync(() -> {
-                    if (throwable != null) {
-                        throw new IllegalStateException("Failed to move players from " + from.getName() + " to " + to.getName() + ".", throwable);
+            List<CompletableFuture<Boolean>> teleports = players.stream().map(player -> teleportToMatchingLocation(player, to)).toList();
+            CompletableFuture.allOf(teleports.toArray(CompletableFuture[]::new)).whenComplete((ignored, throwable) -> runSync(() -> {
+                if (throwable != null) {
+                    throw new IllegalStateException("Failed to move players from " + from.getName() + " to " + to.getName() + ".", throwable);
+                }
+                for (int i = 0; i < players.size(); i++) {
+                    if (!Boolean.TRUE.equals(teleports.get(i).getNow(false))) {
+                        throw new IllegalStateException("Failed to move " + players.get(i).getName() + " from " + from.getName() + " to " + to.getName() + ".");
                     }
-                    for (int i = 0; i < players.size(); i++) {
-                        if (!Boolean.TRUE.equals(teleports.get(i).getNow(false))) {
-                            throw new IllegalStateException("Failed to move " + players.get(i).getName() + " from " + from.getName() + " to " + to.getName() + ".");
-                        }
-                    }
-                    if (!from.getPlayers().isEmpty()) {
-                        throw new IllegalStateException("Cannot unload world " + from.getName() + " because players remain in it after replacement world teleport.");
-                    }
-                    future.complete(null);
-                }, future));
+                }
+                if (!from.getPlayers().isEmpty()) {
+                    throw new IllegalStateException(
+                            "Cannot unload world " + from.getName() + " because players remain in it after replacement world teleport.");
+                }
+                future.complete(null);
+            }, future));
         }, future);
         return future;
     }
@@ -242,14 +243,7 @@ public class WorldService {
     private CompletableFuture<Boolean> teleportToMatchingLocation(Player player, World destinationWorld) {
         player.closeInventory();
         Location from = player.getLocation();
-        Location destination = new Location(
-            destinationWorld,
-            from.getX(),
-            from.getY(),
-            from.getZ(),
-            from.getYaw(),
-            from.getPitch()
-        );
+        Location destination = new Location(destinationWorld, from.getX(), from.getY(), from.getZ(), from.getYaw(), from.getPitch());
         return player.teleportAsync(destination);
     }
 

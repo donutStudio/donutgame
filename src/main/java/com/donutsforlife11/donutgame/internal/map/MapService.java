@@ -38,14 +38,8 @@ public class MapService {
     public GameMap loadGameMap(GameMapDescriptor descriptor) {
         Objects.requireNonNull(descriptor, "descriptor");
         try (InputStream inputStream = Files.newInputStream(descriptor.mapPath())) {
-            return readGameMap(
-                inputStream,
-                descriptor.mapPath().getFileName().toString(),
-                descriptor.runtimeMapFolder(),
-                descriptor.assetName(),
-                descriptor.assetPath(),
-                descriptor.backingType()
-            );
+            return readGameMap(inputStream, descriptor.mapPath().getFileName().toString(), descriptor.runtimeMapFolder(), descriptor.assetName(),
+                    descriptor.assetPath(), descriptor.backingType());
         } catch (IOException exception) {
             throw new IllegalStateException("Failed to load map " + descriptor.id() + ".", exception);
         }
@@ -61,8 +55,7 @@ public class MapService {
 
         try {
             Files.createDirectories(assetPath.getParent());
-            try (InputStream input = Files.newInputStream(descriptor.mapPath());
-                 ZipInputStream zip = new ZipInputStream(input)) {
+            try (InputStream input = Files.newInputStream(descriptor.mapPath()); ZipInputStream zip = new ZipInputStream(input)) {
                 ZipEntry entry;
                 while ((entry = zip.getNextEntry()) != null) {
                     if (entry.isDirectory()) {
@@ -81,14 +74,8 @@ public class MapService {
         throw new IllegalStateException("Map " + descriptor.id() + " is missing backing asset " + assetName + ".");
     }
 
-    private GameMap readGameMap(
-        InputStream inputStream,
-        String sourceName,
-        Path runtimeMapFolder,
-        String assetName,
-        Path assetPath,
-        GameMapDescriptor.BackingType backingType
-    ) throws IOException {
+    private GameMap readGameMap(InputStream inputStream, String sourceName, Path runtimeMapFolder, String assetName, Path assetPath,
+            GameMapDescriptor.BackingType backingType) throws IOException {
         Files.createDirectories(runtimeMapFolder);
         byte[] metadataBytes = null;
         Map<String, GameMap> submaps = new LinkedHashMap<>();
@@ -122,18 +109,9 @@ public class MapService {
                 }
                 if (entryName.startsWith("submaps/") && entryName.endsWith(".dmap")) {
                     String submapName = entryName.substring(entryName.lastIndexOf('/') + 1);
-                    Path submapRuntimeFolder = runtimeMapFolder
-                        .resolve("submaps")
-                        .resolve(stripExtension(sanitizeFileName(submapName)))
-                        .normalize();
-                    GameMap submap = readGameMap(
-                        new ByteArrayInputStream(entryBytes),
-                        sourceName + ":" + submapName,
-                        submapRuntimeFolder,
-                        null,
-                        null,
-                        GameMapDescriptor.BackingType.NONE
-                    );
+                    Path submapRuntimeFolder = runtimeMapFolder.resolve("submaps").resolve(stripExtension(sanitizeFileName(submapName))).normalize();
+                    GameMap submap = readGameMap(new ByteArrayInputStream(entryBytes), sourceName + ":" + submapName, submapRuntimeFolder, null, null,
+                            GameMapDescriptor.BackingType.NONE);
                     submaps.put(submap.id(), submap);
                 }
             }
@@ -147,17 +125,8 @@ public class MapService {
         if (id == null || id.isBlank()) {
             throw new IllegalStateException("Map " + sourceName + " is missing an id.");
         }
-        return new GameMap(
-            id,
-            metadata.getString("name", id),
-            metadata.getStringList("tags"),
-            readPoints(metadata.getConfigurationSection("points")),
-            readRegions(metadata.getConfigurationSection("regions")),
-            readCustomMetadata(metadata),
-            submaps,
-            discoveredBackingType,
-            discoveredAssetPath
-        );
+        return new GameMap(id, metadata.getString("name", id), metadata.getStringList("tags"), readPoints(metadata.getConfigurationSection("points")),
+                readRegions(metadata.getConfigurationSection("regions")), readCustomMetadata(metadata), submaps, discoveredBackingType, discoveredAssetPath);
     }
 
     private boolean isMapAsset(String entryName) {
@@ -191,11 +160,8 @@ public class MapService {
                 if (!(rawPoint instanceof Map<?, ?> pointMap)) {
                     continue;
                 }
-                entries.add(new GameMap.MapPoint(
-                    readRequiredInt(pointMap, "x", pointName),
-                    readRequiredInt(pointMap, "y", pointName),
-                    readRequiredInt(pointMap, "z", pointName)
-                ));
+                entries.add(new GameMap.MapPoint(readRequiredInt(pointMap, "x", pointName), readRequiredInt(pointMap, "y", pointName),
+                        readRequiredInt(pointMap, "z", pointName)));
             }
             points.put(pointName, List.copyOf(entries));
         }
@@ -220,17 +186,10 @@ public class MapService {
                 Map<?, ?> min = asMap(regionMap.get("min"), regionName, "min");
                 Map<?, ?> max = asMap(regionMap.get("max"), regionName, "max");
                 entries.add(new GameMap.MapRegion(
-                    new GameMap.MapPoint(
-                        readRequiredInt(min, "x", regionName),
-                        readRequiredInt(min, "y", regionName),
-                        readRequiredInt(min, "z", regionName)
-                    ),
-                    new GameMap.MapPoint(
-                        readRequiredInt(max, "x", regionName),
-                        readRequiredInt(max, "y", regionName),
-                        readRequiredInt(max, "z", regionName)
-                    )
-                ));
+                        new GameMap.MapPoint(readRequiredInt(min, "x", regionName), readRequiredInt(min, "y", regionName),
+                                readRequiredInt(min, "z", regionName)),
+                        new GameMap.MapPoint(readRequiredInt(max, "x", regionName), readRequiredInt(max, "y", regionName),
+                                readRequiredInt(max, "z", regionName))));
             }
             regions.put(regionName, List.copyOf(entries));
         }

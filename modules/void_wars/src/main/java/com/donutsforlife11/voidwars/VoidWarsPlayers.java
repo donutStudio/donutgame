@@ -49,9 +49,8 @@ final class VoidWarsPlayers {
     }
 
     void assignNewPlayersToTeams() {
-        List<GamePlayer> unteamed = new ArrayList<>(game.playerManager().getPlayers().stream()
-            .filter(player -> !game.teamManager().playerHasTeam(player))
-            .toList());
+        List<GamePlayer> unteamed = new ArrayList<>(
+                game.playerManager().getPlayers().stream().filter(player -> !game.teamManager().playerHasTeam(player)).toList());
         if (unteamed.isEmpty()) {
             return;
         }
@@ -115,7 +114,8 @@ final class VoidWarsPlayers {
         for (GamePlayer teammate : team.getPlayers()) {
             teammate.cancelRespawn();
         }
-        game.uiManager().title(team.getPlayers(), Component.text(game.teamSize == 1 ? "Eliminated!" : "Team Eliminated!", NamedTextColor.RED, TextDecoration.BOLD));
+        game.uiManager().title(team.getPlayers(),
+                Component.text(game.teamSize == 1 ? "Eliminated!" : "Team Eliminated!", NamedTextColor.RED, TextDecoration.BOLD));
     }
 
     void cancelRespawns() {
@@ -202,8 +202,8 @@ final class VoidWarsPlayers {
             event.clearDrops();
         }
         GameLocation spectatorLocation = game.border() != null && player.getLocation() != null && game.border().containsLocation(player.getLocation())
-            ? player.getLocation()
-            : game.world().getRegion(VoidWars.BORDER).center();
+                ? player.getLocation()
+                : game.world().getRegion(VoidWars.BORDER).center();
         player.setSpectator(true, spectatorLocation);
         if (canRespawn) {
             tryRespawn(player);
@@ -250,23 +250,15 @@ final class VoidWarsPlayers {
         if (teams.isEmpty()) {
             return game.teamManager().newColoredTeam();
         }
-        int minimumSize = teams.stream()
-            .mapToInt(team -> team.getPlayers().size())
-            .min()
-            .orElse(0);
-        GameTeam candidate = teams.stream()
-            .filter(team -> team.getPlayers().size() == minimumSize && team.getPlayers().size() < game.teamSize)
-            .findFirst()
-            .orElse(null);
+        int minimumSize = teams.stream().mapToInt(team -> team.getPlayers().size()).min().orElse(0);
+        GameTeam candidate = teams.stream().filter(team -> team.getPlayers().size() == minimumSize && team.getPlayers().size() < game.teamSize).findFirst()
+                .orElse(null);
         if (candidate != null) {
             return candidate;
         }
         if (minimumSize >= game.teamSize) {
             return game.teamManager().newColoredTeam();
         }
-        return teams.stream()
-            .filter(team -> team.getPlayers().size() == minimumSize)
-            .findFirst()
-            .orElseGet(() -> game.teamManager().newColoredTeam());
+        return teams.stream().filter(team -> team.getPlayers().size() == minimumSize).findFirst().orElseGet(() -> game.teamManager().newColoredTeam());
     }
 }

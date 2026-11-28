@@ -9,27 +9,42 @@ import com.donutsforlife11.donutgame.api.player.GamePlayer;
 import com.donutsforlife11.microrush.*;
 
 public final class TerrorTower extends Microgame {
-    @Override public boolean beginOvertime() { return true; }
-    // RODO: Review text and string identifiers below before release.
-    public TerrorTower(MicroRush game, GameMap map) { super(game,map,"terror_tower"); }
-    // RODO: Review text and string identifiers below before release.
-    @Override public void validate() { requirePoint("objective_a"); }
-    @Override protected void effects(GamePlayer player) {
-        player.addEffect(PotionEffectType.SPEED,-1,1,true);
-        player.addEffect(PotionEffectType.RESISTANCE,-1,255,true);
+    @Override
+    public boolean beginOvertime() {
+        return true;
     }
-    @Override public void start() {
-        game.team(0).setFriendlyFire(true); game.team(1).setFriendlyFire(true);
-        // RODO: Review text and string identifiers below before release.
-        game.world().setBlock(map.getPoint("objective_a"),Material.BEACON);
+
+    public TerrorTower(MicroRush game, GameMap map) {
+        super(game, map, "terror_tower");
     }
-    @Override public void breakBlock(GameEvent<BlockBreakEvent> event) {
+
+    @Override
+    public void validate() {
+        requirePoint("objective_a");
+    }
+
+    @Override
+    protected void effects(GamePlayer player) {
+        player.addEffect(PotionEffectType.SPEED, -1, 1, true);
+        player.addEffect(PotionEffectType.RESISTANCE, -1, 255, true);
+    }
+
+    @Override
+    public void start() {
+        game.team(0).setFriendlyFire(true);
+        game.team(1).setFriendlyFire(true);
+
+        game.world().setBlock(map.getPoint("objective_a"), Material.BEACON);
+    }
+
+    @Override
+    public void breakBlock(GameEvent<BlockBreakEvent> event) {
         event.setCancelled(true);
-        // RODO: Credit this exact objective break once, rather than any beacon mined anywhere.
-        // RODO: Review text and string identifiers below before release.
-        if (sameBlock(event.getBlock().getLocation(),map.getPoint("objective_a")) && event.getBlock().is(Material.BEACON)) {
+        // credit this exact objective break once, rather than any beacon mined anywhere
+
+        if (sameBlock(event.getBlock().getLocation(), map.getPoint("objective_a")) && event.getBlock().is(Material.BEACON)) {
             event.getBlock().setType(Material.AIR);
-            game.score(game.team(event.getPlayer()),true);
+            game.score(game.team(event.getPlayer()), true);
         }
     }
 }

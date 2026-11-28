@@ -1,4 +1,3 @@
-import org.gradle.api.GradleException
 import org.gradle.jvm.tasks.Jar
 import org.gradle.api.tasks.SourceSetContainer
 
@@ -10,10 +9,14 @@ plugins {
 group = "com.donutsforlife11"
 version = "1.0.0"
 val paperVersion = "26.2.build.127-stable"
+extra["paperVersion"] = paperVersion
 
 providers.gradleProperty("verificationBuildDir").orNull?.let { directory ->
     allprojects {
-        layout.buildDirectory.set(rootProject.layout.projectDirectory.dir(directory).dir(path.removePrefix(":").replace(':', '/').ifEmpty { "framework" }))
+        val projectPath = path.removePrefix(":").replace(':', '/').ifEmpty {
+            "framework"
+        }
+        layout.buildDirectory.set(rootProject.layout.projectDirectory.dir(directory).dir(projectPath))
     }
 }
 
@@ -68,7 +71,9 @@ val verifyPackagedPersistence by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Exercise SQLite and relocated Gson from the deployable jar."
     dependsOn(tasks.shadowJar, tasks.testClasses)
-    classpath = files(tasks.shadowJar.flatMap { it.archiveFile }, sourceSets.test.get().output) +
+    classpath = files(tasks.shadowJar.flatMap {
+        it.archiveFile
+    }, sourceSets.test.get().output) +
         (sourceSets.test.get().runtimeClasspath - sourceSets.main.get().output)
     mainClass.set("com.donutsforlife11.donutgame.api.storage.PersistenceChecks")
 }
@@ -85,7 +90,7 @@ val verifyItemNotation by tasks.registering(JavaExec::class) {
     mainClass.set("com.donutsforlife11.donutgame.api.item.ItemNotationChecks")
 }
 tasks.test {
-    // The small state suite uses a Java main; no test engine or server is needed.
+    // the small state suite uses a Java main; no test engine or server is needed
     failOnNoDiscoveredTests.set(false)
     dependsOn(verifyScopedState)
     dependsOn(verifyPersistence)
@@ -104,14 +109,30 @@ allprojects {
     tasks.withType<Jar>().configureEach {
         isPreserveFileTimestamps = false
         isReproducibleFileOrder = true
-        outputs.upToDateWhen { false }
-        outputs.cacheIf { false }
-        doFirst {
-            val existingArchive = archiveFile.get().asFile
-            if (existingArchive.exists() && !existingArchive.delete()) {
-                throw GradleException(
-                    "Cannot replace ${existingArchive.absolutePath}. Close programs that may be holding it open, then rebuild."
-                )
+    }
+
+    plugins.withId("java") {
+        val deployableJar = objects.fileProperty().value(tasks.named<Jar>("jar").flatMap {
+            it.archiveFile
+        })
+        val collectJar = tasks.register<Copy>("collectJar") {
+            group = "build"
+            description = "Copy the deployable jar to the root jars directory."
+            from(deployableJar)
+            into(rootProject.layout.projectDirectory.dir("jars"))
+        }
+        tasks.named("jar") {
+            finalizedBy(collectJar)
+        }
+        tasks.named("assemble") {
+            dependsOn(collectJar)
+        }
+        plugins.withId("com.gradleup.shadow") {
+            deployableJar.set(tasks.named<Jar>("shadowJar").flatMap {
+                it.archiveFile
+            })
+            tasks.named("shadowJar") {
+                finalizedBy(collectJar)
             }
         }
     }
@@ -129,7 +150,9 @@ tasks {
         dependsOn(compileJava)
         fixtures.set(layout.projectDirectory.dir("src/test/module-boundary"))
     }
-    checkModuleApiBoundary { dependsOn(verifyModuleBoundaryFixtures) }
+    checkModuleApiBoundary {
+        dependsOn(verifyModuleBoundaryFixtures)
+    }
 
     val generatePaperFacades by registering(PaperFacadeGenerateTask::class) {
         classpath.from(configurations.compileClasspath)
@@ -197,18 +220,38 @@ tasks {
 
 subprojects {
     plugins.withId("java") {
+        extensions.configure<JavaPluginExtension> {
+            toolchain.languageVersion.set(JavaLanguageVersion.of(25))
+        }
+        dependencies.add("compileOnly", dependencies.project(mapOf("path" to ":")))
+        dependencies.add("compileOnly", "io.papermc.paper:paper-api:$paperVersion")
+        tasks.withType<JavaCompile>().configureEach {
+            options.encoding = "UTF-8"
+            options.release.set(25)
+            options.compilerArgs.add("-Xlint:deprecation")
+        }
         val main = extensions.getByType<SourceSetContainer>().named("main")
-        val frameworkClasses = rootProject.extensions.getByType<SourceSetContainer>().named("main").map { it.output.classesDirs }
+        val frameworkClasses = rootProject.extensions.getByType<SourceSetContainer>().named("main").map {
+            it.output.classesDirs
+        }
         val verifyModuleApi by tasks.registering(ModuleApiBoundaryTask::class) {
             group = "verification"
             description = "Reject unscoped types using javac's resolved Java types."
-            sources.from(main.map { it.allJava })
+            sources.from(main.map {
+                it.allJava
+            })
             classpath.from(frameworkClasses, main.map { source ->
-                source.compileClasspath.filter { it.name != "donutgame-${rootProject.version}.jar" }
+                source.compileClasspath.filter {
+                    it.name != "donutgame-${rootProject.version}.jar"
+                }
             })
             dependsOn(rootProject.tasks.named("compileJava"))
         }
-        tasks.named("compileJava") { dependsOn(verifyModuleApi) }
-        rootProject.tasks.named("checkModuleApiBoundary") { dependsOn(verifyModuleApi) }
+        tasks.named("compileJava") {
+            dependsOn(verifyModuleApi, rootProject.tasks.named("shadowJar"))
+        }
+        rootProject.tasks.named("checkModuleApiBoundary") {
+            dependsOn(verifyModuleApi)
+        }
     }
 }

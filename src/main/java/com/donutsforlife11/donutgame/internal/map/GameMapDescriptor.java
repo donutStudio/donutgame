@@ -6,17 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-public record GameMapDescriptor(
-    String id,
-    String name,
-    List<String> tags,
-    Path mapPath,
-    Path runtimeMapFolder,
-    String metadataEntry,
-    String metadataText,
-    GameWorldDescriptor backingWorld,
-    Map<String, GameMapDescriptor> submaps
-) {
+public record GameMapDescriptor(String id, String name, List<String> tags, Path mapPath, Path runtimeMapFolder, String metadataEntry, String metadataText,
+        GameWorldDescriptor backingWorld, Map<String, GameMapDescriptor> submaps) {
     public static final String DEFAULT_WORLD_ID = "default";
 
     public GameMapDescriptor {
@@ -37,16 +28,9 @@ public record GameMapDescriptor(
     }
 
     public enum BackingType {
-        NONE,
-        SCHEMATIC,
-        WORLD
+        NONE, SCHEMATIC, WORLD
     }
 
-    public record GameWorldDescriptor(
-        String id,
-        BackingType backingType,
-        String assetEntry,
-        Path runtimeAssetPath
-    ) {
+    public record GameWorldDescriptor(String id, BackingType backingType, String assetEntry, Path runtimeAssetPath) {
     }
 }

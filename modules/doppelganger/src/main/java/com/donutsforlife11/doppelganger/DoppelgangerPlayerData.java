@@ -18,9 +18,14 @@ public final class DoppelgangerPlayerData {
         this.strikes = strikes;
     }
 
-    boolean coolingDown() { return cooldown != null && !cooldown.isCancelled() && cooldown.remainingTicks() > 0; }
+    boolean coolingDown() {
+        return cooldown != null && !cooldown.isCancelled() && cooldown.remainingTicks() > 0;
+    }
+
     void clearCooldown() {
-        if (cooldown != null) cooldown.cancel();
+        if (cooldown != null) {
+            cooldown.cancel();
+        }
         cooldown = null;
     }
 }
