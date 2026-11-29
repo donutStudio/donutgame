@@ -36,6 +36,23 @@ final class ZombieSurvivalGeneration {
         preparation = new CompletableFuture<>();
         var result = preparation;
         waterRequested = count("generation.water.count", 1);
+        // capture original terrain before trees or player builds, in bounded jobs
+        for (var region : game.world().getRegions("playable")) {
+            for (int x = region.min().blockX(); x <= region.max().blockX(); x += 16) {
+                for (int z = region.min().blockZ(); z <= region.max().blockZ(); z += 16) {
+                    final int startX = x, startZ = z;
+                    enqueue(() -> {
+                        for (int bx = startX; bx <= Math.min(startX + 15, region.max().blockX()); bx++) {
+                            for (int bz = startZ; bz <= Math.min(startZ + 15, region.max().blockZ()); bz++) {
+                                if (game.world().isChunkLoaded(bx, bz)) {
+                                    game.settings.naturalGround.put(((long) bx << 32) | (bz & 0xffffffffL), game.world().surfaceAt(bx, bz).blockY());
+                                }
+                            }
+                        }
+                    });
+                }
+            }
+        }
         for (int i = 0; i < 5; i++) {
             hotspots.add(randomPoint(regions("mining")));
         }

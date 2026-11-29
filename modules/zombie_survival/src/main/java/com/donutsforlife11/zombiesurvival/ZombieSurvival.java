@@ -123,7 +123,6 @@ public final class ZombieSurvival extends GameModule {
     private void preparePlayers() {
         team = teamManager().newTeam();
         team.setFriendlyFire(config().getBoolean("friendly_fire", false));
-        team.setFriendlyFireDamageTypes(List.of());
         team.setTeamGlow(config().getBoolean("team_glow", true));
         int index = 0;
         var spawns = world().getPoints("spawn");

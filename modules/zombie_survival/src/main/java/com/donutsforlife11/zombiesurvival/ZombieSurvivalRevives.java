@@ -6,7 +6,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.block.data.BlockData;
+import com.destroystokyo.paper.profile.PlayerProfile;
 import com.donutsforlife11.donutgame.api.entity.GameEntity;
 import com.donutsforlife11.donutgame.api.event.*;
 import com.donutsforlife11.donutgame.api.item.GameItem;
@@ -18,9 +19,15 @@ import static com.donutsforlife11.zombiesurvival.ZombieSurvival.*;
 
 // event-created, single-owner recovery transactions Deposits are refunded on abandonment
 final class ZombieSurvivalRevives {
-    private record Marker(UUID fallen, GameLocation at, GameEntity head, GameEntity hitbox, GameEntity dust, GameLocation dustOffset) {
+    private record Marker(UUID fallen, GameLocation at, GameBlock head, BlockData original, PlayerProfile profile, GameEntity hitbox, GameEntity dust, GameLocation dustOffset) {
+        void restoreHead() {
+            if (head.getType() == Material.PLAYER_HEAD) {
+                head.setBlockData(original);
+            }
+        }
+
         void remove() {
-            head.remove();
+            restoreHead();
             hitbox.remove();
             dust.remove();
         }
@@ -59,11 +66,12 @@ final class ZombieSurvivalRevives {
             return;
         }
         var at = recoverable(atSpawn ? game.world().getSpawnLocation() : player.getLocation());
-        var head = GameItem.of(Material.PLAYER_HEAD);
-        head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(player.playerProfile()));
-        var display = game.world().itemDisplay(offset(at, 0, .3, 0), head);
+        var head = game.world().blockAt(at);
+        var original = head.getBlockData();
+        var profile = player.playerProfile();
+        head.setType(Material.PLAYER_HEAD);
+        head.setSkullProfile(profile);
         var hitbox = game.world().interaction(at, .8f, .9f);
-        display.setInvulnerable(true);
         hitbox.setInvulnerable(true);
         // display-only redstone cannot drop loot, power circuits or overwrite a player's build
         var dustOffset = new GameLocation(.1, .01, -.5);
@@ -76,7 +84,7 @@ final class ZombieSurvivalRevives {
         }
         var dust = game.world().blockDisplay(offset(at, dustOffset.x(), dustOffset.y(), dustOffset.z()), Material.REDSTONE_WIRE.createBlockData(), 1f);
         dust.setInvulnerable(true);
-        var marker = new Marker(player.uuid(), at, display, hitbox, dust, dustOffset);
+        var marker = new Marker(player.uuid(), at, head, original, profile, hitbox, dust, dustOffset);
         markers.put(player.uuid(), marker);
         hitboxes.put(hitbox.uuid(), player.uuid());
     }
@@ -99,15 +107,24 @@ final class ZombieSurvivalRevives {
             }
         }
         var spawn = game.world().getSpawnLocation();
-        for (int radius = 1; radius <= 16; radius++) {
+        for (int radius = 0; radius <= 16; radius++) {
             for (int x = -radius; x <= radius; x++) {
                 for (int z = -radius; z <= radius; z++) {
                     if (Math.max(Math.abs(x), Math.abs(z)) != radius) {
                         continue;
                     }
-                    var at = new GameLocation(game.world(), spawn.blockX() + x + .5, spawn.blockY(), spawn.blockZ() + z + .5);
-                    if (safe(at) && markers.values().stream().noneMatch(m -> sameBlock(m.at(), at))) {
-                        return at;
+                    if (!game.world().isChunkLoaded(spawn.blockX() + x, spawn.blockZ() + z)) {
+                        continue;
+                    }
+                    var surface = game.world().surfaceAt(spawn.blockX() + x, spawn.blockZ() + z);
+                    for (int dy = 8; dy >= -16; dy--) {
+                        var at = new GameLocation(game.world(), spawn.blockX() + x + .5, spawn.blockY() + dy, spawn.blockZ() + z + .5);
+                        if (available(at)) {
+                            return at;
+                        }
+                    }
+                    if (available(surface)) {
+                        return surface;
                     }
                 }
             }
@@ -115,10 +132,21 @@ final class ZombieSurvivalRevives {
         throw new IllegalStateException("No unoccupied revive marker position near spawn");
     }
 
+    boolean contains(GameLocation at) {
+        return markers.values().stream().anyMatch(marker -> sameBlock(marker.at(), at));
+    }
+
+    private boolean available(GameLocation at) {
+        return safe(at) && markers.values().stream().noneMatch(marker -> sameBlock(marker.at(), at));
+    }
+
     private boolean safe(GameLocation at) {
-        return game.protection.inside(at) && game.world().isChunkLoaded(at.blockX(), at.blockZ()) && game.world().blockAt(at).isPassable()
+        return at.blockY() > game.world().getMinHeight() && at.blockY() < game.world().getMaxHeight() - 1
+                && game.protection.inside(at) && game.world().isChunkLoaded(at.blockX(), at.blockZ()) && (game.world().blockAt(at).getType().isAir() || (contains(at) && game.world().blockAt(at).getType() == Material.PLAYER_HEAD))
                 && !game.world().blockAt(at).isLiquid() && game.world().blockAt(offset(at, 0, 1, 0)).isPassable()
-                && game.world().blockAt(offset(at, 0, -1, 0)).getType().isSolid();
+                && !game.world().blockAt(offset(at, 0, 1, 0)).isLiquid()
+                && game.world().blockAt(offset(at, 0, -1, 0)).getType().isOccluding()
+                && game.world().blockAt(offset(at, 0, -1, 0)).getType() != Material.MAGMA_BLOCK;
     }
 
     @GameEventHandler
@@ -132,6 +160,26 @@ final class ZombieSurvivalRevives {
         if (!game.running() || !game.living(player) || e.getHand() != EquipmentSlot.HAND) {
             return;
         }
+        open(player, fallen);
+    }
+
+    @GameEventHandler
+    public void interactBlock(GameEvent<PlayerInteractEvent> e) {
+        if (!e.isRightClick() || e.getClickedBlock() == null) {
+            return;
+        }
+        var at = e.getClickedBlock().getLocation();
+        var marker = markers.values().stream().filter(value -> sameBlock(value.at(), at)).findFirst().orElse(null);
+        if (marker == null) {
+            return;
+        }
+        e.setCancelled(true);
+        if (game.running() && game.living(e.getPlayer()) && e.getHand() == EquipmentSlot.HAND) {
+            open(e.getPlayer(), marker.fallen());
+        }
+    }
+
+    private void open(GamePlayer player, UUID fallen) {
         Marker marker = markers.get(fallen);
         var victim = game.playerManager().getPlayer(fallen);
         if (victim == null || !victim.isOnline()) {
@@ -204,10 +252,14 @@ final class ZombieSurvivalRevives {
             return;
         }
         var at = recoverable(marker.at());
-        marker.head().teleport(offset(at, 0, .3, 0));
+        marker.restoreHead();
+        var head = game.world().blockAt(at);
+        var original = head.getBlockData();
+        head.setType(Material.PLAYER_HEAD);
+        head.setSkullProfile(marker.profile());
         marker.hitbox().teleport(at);
         marker.dust().teleport(offset(at, marker.dustOffset().x(), marker.dustOffset().y(), marker.dustOffset().z()));
-        markers.put(id, new Marker(id, at, marker.head(), marker.hitbox(), marker.dust(), marker.dustOffset()));
+        markers.put(id, new Marker(id, at, head, original, marker.profile(), marker.hitbox(), marker.dust(), marker.dustOffset()));
         var rescuer = locks.get(id);
         if (rescuer != null) {
             cancel(rescuer);
@@ -288,7 +340,7 @@ final class ZombieSurvivalRevives {
     }
 
     void clear() {
-        // the map may already be replaced during reload; refund inventories without touching stale blocks
+        // refund deposits before removing temporary heads and their interaction entities
         for (UUID id : List.copyOf(attempts.keySet())) {
             cancel(id);
         }

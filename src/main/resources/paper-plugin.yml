@@ -29,6 +29,7 @@ permissions:
       donutgame.command.minigame.lock: true
       donutgame.command.minigame.unlock: true
       donutgame.command.worldtp: true
+      donutgame.command.protectworld: true
   donutgame.command.reload:
     description: Allows reloading Donutgame configuration, modules, and maps.
     default: op
@@ -52,4 +53,7 @@ permissions:
     default: op
   donutgame.command.worldtp:
     description: Allows teleporting to loaded worlds.
+    default: op
+  donutgame.command.protectworld:
+    description: Allows protecting loaded worlds from non-creative players.
     default: op

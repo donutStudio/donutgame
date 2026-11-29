@@ -10,11 +10,15 @@ final class SurvivalBalance {
     }
 
     static double strength(double difficulty) {
-        return .55 + clamp(difficulty, 0, 1) * .9;
+        return .15 + 1.30 * Math.pow(clamp(difficulty, 0, 1), 1.35);
     }
 
     static double age(int day, double difficulty) {
-        return 1 + Math.max(0, day - 1) * (.65 + .7 * difficulty);
+        return 1 + Math.max(0, day - 1) * (.20 + 1.15 * Math.pow(clamp(difficulty, 0, 1), 1.2));
+    }
+
+    static double obstructionGrace(double difficulty) {
+        return 1 + 3 * (1 - clamp(difficulty, 0, 1));
     }
 
     static double budget(int day, int players, double difficulty, double base, double growth, double scaling) {

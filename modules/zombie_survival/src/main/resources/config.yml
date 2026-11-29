@@ -8,6 +8,8 @@ maps: [iv]
 difficulty: 0.5
 friendly_fire: false
 team_glow: true
+mob_destruction_drops: true # vanilla block drops only when an active miner has a suitable tool
+gradual_mobs: false # false = one full wave at nightfall; true = spawns throughout the night
 revivable_new_joins: true # Mid-game arrivals spectate until a teammate revives them at spawn.
 day_duration: 120 # seconds
 night_duration: 120 # seconds
@@ -47,6 +49,7 @@ block_breaking:
   hardness_multiplier: 5.5 # seconds per point of vanilla block hardness
   min_duration: 2 # seconds before equipment/group bonuses
   max_duration: 60 # seconds before equipment/group bonuses
+  reach: 2.25 # actual arm reach; every hit also needs a clear block ray
   min_effective_duration: 1.5 # seconds, even with a crowd and tools
   group_breaking_exponent: 0.65
   reset_delay: 8 # seconds without an attacker, then decay
@@ -58,10 +61,12 @@ block_breaking:
 phantoms:
   enabled: true
   min_day: 1
-  height_above_spawn: 4 # absolute map phantom_height overrides this
-  exposure_duration: 6 # seconds continuously exposed at night
-  max_per_player: 2
-  spawn_cooldown: 10 # seconds
+  height_above_spawn: 20 # absolute map ceiling; map phantom_height overrides this
+  height_above_terrain: 5 # clearance above immutable original terrain, so hills remain usable
+  max_per_player: 3
+  spawn_cooldown: 2 # seconds between replacements
+  pressure_damage: 2 # health points per second above the limit, even under roofs
+  decay_seconds_per_hardness: 0.2 # spectral approach breaks blocks in 0.5–3 seconds before group contributions
 
 revive:
   enabled: true

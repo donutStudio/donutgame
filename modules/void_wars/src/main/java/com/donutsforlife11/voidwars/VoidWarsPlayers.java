@@ -63,6 +63,7 @@ final class VoidWarsPlayers {
     }
 
     void setupPlayer(GamePlayer player, boolean clearItems, boolean preserveLocation) {
+        player.setRestoreSprintingOnRespawn(true);
         GameLocation spawn = game.world().getPoint(VoidWars.SPAWN);
         GameLocation startLocation = preserveLocation && player.getLocation() != null ? player.getLocation() : spawn;
         player.setSpawnPoint(startLocation);

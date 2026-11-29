@@ -47,6 +47,21 @@ public final class GameBlock extends PaperBlockMethods {
         return tool == null ? 1 : block().getDestroySpeed(tool.copyBukkitItem());
     }
 
+    public boolean canHarvest(com.donutsforlife11.donutgame.api.item.GameItem tool) {
+        var hand = tool == null ? new org.bukkit.inventory.ItemStack(Material.AIR) : tool.copyBukkitItem();
+        return block().isValidTool(hand);
+    }
+
+    // native loot rules handle required tool tiers, silk touch, fortune and block contents
+    public void destroy(boolean drops, com.donutsforlife11.donutgame.api.item.GameItem tool) {
+        var hand = tool == null ? new org.bukkit.inventory.ItemStack(Material.AIR) : tool.copyBukkitItem();
+        if (drops && block().isValidTool(hand)) {
+            block().breakNaturally(hand, true, false, true);
+        } else {
+            destroy(false);
+        }
+    }
+
     public boolean isContainer() {
         return block().getState() instanceof Container;
     }

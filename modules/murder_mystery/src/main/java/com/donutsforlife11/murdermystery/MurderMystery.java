@@ -58,7 +58,7 @@ public final class MurderMystery extends GameModule {
         world().setSpawnLocation(world().getPoint("spawn"));
         world().setHungerEnabled(false);
         world().gamerules().pvp(false);
-        world().gamerules().showDeathMessages(false);
+        world().gamerules().showDeathMessages(true);
         world().gamerules().immediateRespawn(true);
         world().gamerules().spawnMobs(false);
 

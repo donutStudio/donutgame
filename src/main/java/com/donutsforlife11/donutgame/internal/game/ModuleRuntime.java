@@ -138,6 +138,11 @@ public final class ModuleRuntime {
                     HandlerList.unregisterAll(teamManager);
                 }
             });
+            cleanup(failures, () -> {
+                if (teamManager != null) {
+                    teamManager.clear();
+                }
+            });
             return playerManager == null ? CompletableFuture.<Void>completedFuture(null) : playerManager.clear();
         }).thenCompose(leaving -> leaving).handleAsync((ignored, failure) -> {
             if (failure != null) {

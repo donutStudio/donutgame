@@ -228,6 +228,8 @@ public final class GameItemComponents {
     }
 
     private static ItemStack applyTeamSync(GameTeam team, ItemStack item) {
+        String originalMaterial = item.getType().name();
+        item.editPersistentDataContainer(pdc -> pdc.set(string("team_sync_material").key(), PersistentDataType.STRING, originalMaterial));
         DyeColor dyeColor = teamDyeColor(team);
         Material dyedType = dyedVariant(dyeColor, item.getType());
         if (dyedType != null) {

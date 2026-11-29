@@ -33,6 +33,17 @@ public final class InventoryLayoutPlan {
             left.merge(wanted.id, -count, Integer::sum);
         }
         for (Start item : kit) {
+            // replenish consumed items in their saved stacks before allocating another slot
+            for (Placement placed : List.copyOf(result.values())) {
+                if (placed.id != item.id || left.get(item.id) <= 0) {
+                    continue;
+                }
+                int count = Math.min(left.get(item.id), item.maxStack - placed.count);
+                if (count > 0) {
+                    result.put(placed.slot, new Placement(item.id, placed.slot, placed.count + count));
+                    left.merge(item.id, -count, Integer::sum);
+                }
+            }
             while (left.get(item.id) > 0) {
                 int slot = result.containsKey(item.slot) ? emptySlot(result) : item.slot;
                 // config changes can make old split layouts too fragmented Fall back to the current kit instead of losing items

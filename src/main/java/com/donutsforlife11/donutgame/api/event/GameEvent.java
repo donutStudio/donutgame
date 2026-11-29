@@ -65,6 +65,18 @@ public final class GameEvent<E extends Event> extends PaperEventMethods {
         throw unsupported(PlayerEvent.class);
     }
 
+    public boolean isSpawnEggSpawn() {
+        return require(org.bukkit.event.entity.CreatureSpawnEvent.class).getSpawnReason() == org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.SPAWNER_EGG;
+    }
+
+    public com.donutsforlife11.donutgame.api.item.GameItem getInteractionItem() {
+        return com.donutsforlife11.donutgame.api.item.GameItem.from(require(org.bukkit.event.player.PlayerInteractEvent.class).getItem());
+    }
+
+    public boolean isRightClick() {
+        return require(org.bukkit.event.player.PlayerInteractEvent.class).getAction().isRightClick();
+    }
+
     public GameEntityBase getEntity() {
         return wrapEntity(require(EntityEvent.class).getEntity());
     }

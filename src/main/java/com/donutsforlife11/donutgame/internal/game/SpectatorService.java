@@ -31,6 +31,18 @@ public class SpectatorService {
     private static final String SELF_SPECTATOR_PROFILE_PREFIX = "donutgame:self-spectator:";
 
     private final Donutgame plugin;
+    private final java.util.Map<UUID, PhysicalState> physicalStates = new java.util.HashMap<>();
+
+    private record PhysicalState(boolean affectsSpawning, boolean collidable) {
+    }
+
+    private void restorePhysicalState(Player player) {
+        var state = physicalStates.remove(player.getUniqueId());
+        if (state != null) {
+            player.setAffectsSpawning(state.affectsSpawning());
+            player.setCollidable(state.collidable());
+        }
+    }
 
     public SpectatorService(Donutgame plugin) {
         this.plugin = plugin;
@@ -40,6 +52,10 @@ public class SpectatorService {
     }
 
     public void disable() {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            restorePhysicalState(player);
+        }
+        physicalStates.clear();
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             for (Player hidden : Bukkit.getOnlinePlayers()) {
                 viewer.showEntity(plugin, hidden);
@@ -54,6 +70,16 @@ public class SpectatorService {
         if (player == null) {
             return;
         }
+        physicalStates.putIfAbsent(player.getUniqueId(), new PhysicalState(player.getAffectsSpawning(), player.isCollidable()));
+        player.setAffectsSpawning(false);
+        player.setCollidable(false);
+        // clear existing pursuit once on transition rather than scanning mobs every tick
+        for (org.bukkit.entity.LivingEntity entity : player.getWorld().getLivingEntities()) {
+            if (entity instanceof org.bukkit.entity.Mob mob && player.equals(mob.getTarget())) {
+                mob.setTarget(null);
+                mob.getPathfinder().stopPathfinding();
+            }
+        }
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (!viewer.equals(player)) {
                 viewer.hidePlayer(plugin, player);
@@ -63,6 +89,7 @@ public class SpectatorService {
     }
 
     public void hideSpectator(Player player) {
+        restorePhysicalState(player);
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             viewer.showPlayer(plugin, player);
             listPlayer(viewer, player, false);

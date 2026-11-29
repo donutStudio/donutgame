@@ -44,6 +44,9 @@ public abstract class Microgame {
     }
 
     public void setupPlayer(GamePlayer player) {
+        player.setRestoreSprintingOnRespawn(true);
+        player.setSpectatablePlayers(List::of);
+        player.setSpectatableTeams(() -> game.teamManager().getTeams());
         GameLocation spawn = spawn(game.team(player));
         player.reset();
         player.setSpawnPoint(spawn);
@@ -167,7 +170,13 @@ public abstract class Microgame {
     public GameLocation spawn(int team) {
 
         GameLocation point = map.getPoint(team == 0 ? "red_spawn" : "blue_spawn");
-        return new GameLocation(point.world(), point.blockX() + 0.5, point.y(), point.blockZ() + 0.5, point.yaw(), point.pitch());
+        GameLocation spawn = center(point);
+        if (point.yaw() == 0 && point.pitch() == 0) {
+            GameLocation middle = map.getRegion("arena").center();
+            float yaw = (float) Math.toDegrees(Math.atan2(middle.z() - spawn.z(), middle.x() - spawn.x())) - 90;
+            return new GameLocation(spawn.world(), spawn.x(), spawn.y(), spawn.z(), yaw, 0);
+        }
+        return spawn;
     }
 
     protected final void requirePoint(String name) {

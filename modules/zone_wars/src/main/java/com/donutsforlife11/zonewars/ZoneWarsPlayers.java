@@ -39,7 +39,7 @@ final class ZoneWarsPlayers {
             }
         }
         for (int i = 0; i < teams.size(); i++) {
-            GameLocation spawn = ZoneWars.center(game.spawns().get(i % game.spawns().size()));
+            GameLocation spawn = facingCenter(ZoneWars.center(game.spawns().get(i % game.spawns().size())));
             spawns.put(teams.get(i), spawn);
             GameRegion region = new GameRegion(new GameLocation(spawn.x() - 2, spawn.y() - 1, spawn.z() - 2),
                     new GameLocation(spawn.x() + 2, spawn.y() + 3, spawn.z() + 2));
@@ -88,6 +88,15 @@ final class ZoneWarsPlayers {
         game.playerManager().getNonSpectators().forEach(this::protect);
     }
 
+    private GameLocation facingCenter(GameLocation spawn) {
+        if (spawn.yaw() != 0 || spawn.pitch() != 0) {
+            return spawn;
+        }
+        GameLocation middle = game.borderRegion().center();
+        float yaw = (float) Math.toDegrees(Math.atan2(middle.z() - spawn.z(), middle.x() - spawn.x())) - 90;
+        return new GameLocation(spawn.world(), spawn.x(), spawn.y(), spawn.z(), yaw, 0);
+    }
+
     void join(GamePlayer player) {
         if (player.getTeam() == null) {
             var team = spawns.keySet().stream().min(Comparator.comparingLong(t -> t.getPlayers().stream().filter(GamePlayer::isOnline).count())).orElseThrow();
@@ -100,6 +109,9 @@ final class ZoneWarsPlayers {
     }
 
     private void setup(GamePlayer player) {
+        player.setRestoreSprintingOnRespawn(true);
+        player.setSpectatablePlayers(List::of);
+        player.setSpectatableTeams(() -> game.teamManager().getTeams());
         GameLocation spawn = spawns.get(player.getTeam());
         if (spawn == null) {
             player.setSpectator(true, game.world().getSpawnLocation());

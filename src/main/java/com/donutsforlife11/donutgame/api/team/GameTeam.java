@@ -32,6 +32,7 @@ public class GameTeam {
     private boolean defaultDisplayName = true;
     private ItemStack item;
     private boolean teamGlow = true;
+    private boolean friendlyFire;
     private boolean friendlyFireKillCredit;
     private Set<DamageType> friendlyFireDamageTypes = new LinkedHashSet<>(Set.of(DamageType.EXPLOSION, DamageType.PLAYER_EXPLOSION));
     private Team.OptionStatus collisionRule = Team.OptionStatus.FOR_OWN_TEAM;
@@ -43,7 +44,8 @@ public class GameTeam {
         this.team = scoreboard.registerNewTeam("team_" + Integer.toUnsignedString(System.identityHashCode(this), 36));
         team.color(NamedTextColor.WHITE);
         team.displayName(defaultDisplayName());
-        team.setAllowFriendlyFire(false);
+        // let the damage listener enforce exceptions instead of vanilla blocking them first
+        team.setAllowFriendlyFire(true);
         team.setCanSeeFriendlyInvisibles(true);
         team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
         team.setOption(Team.Option.COLLISION_RULE, effectiveCollisionRule());
@@ -87,6 +89,13 @@ public class GameTeam {
         for (GamePlayer player : Set.copyOf(getPlayers())) {
             removePlayer(player);
         }
+        var glowService = manager.implementationPlugin().glowService();
+        if (glowService != null) {
+            for (UUID uuid : players) {
+                glowService.clearTeamGlowing(uuid);
+            }
+        }
+        players.clear();
         return this;
     }
 
@@ -195,7 +204,7 @@ public class GameTeam {
 
     public GameTeam setFriendlyFire(boolean friendlyFire) {
         requireActive();
-        team.setAllowFriendlyFire(friendlyFire);
+        this.friendlyFire = friendlyFire;
         return this;
     }
 
@@ -219,7 +228,7 @@ public class GameTeam {
     }
 
     public boolean friendlyFire() {
-        return team.allowFriendlyFire();
+        return friendlyFire;
     }
 
     public Collection<DamageType> friendlyFireDamageTypes() {
@@ -310,7 +319,7 @@ public class GameTeam {
     private void clearGlow(GamePlayer player) {
         GlowService glowService = manager.implementationPlugin().glowService();
         if (glowService != null && player != null) {
-            glowService.setPacketGlowing(GameEntityHandle.bukkitEntity(player), false, Set::of, null);
+            glowService.clearTeamGlowing(player.uuid());
         }
     }
 

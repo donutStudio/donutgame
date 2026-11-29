@@ -70,7 +70,7 @@ regions:
       max: {x: -64, y: 7, z: 30}
 
 zombie_survival:
-  phantom_height: 4
+  phantom_height: 20 # absolute ceiling; local natural terrain + 5 is usually the lower limit
   generation:
     trees:
       count: [6, 9]

@@ -49,6 +49,8 @@ public final class GamePlayer implements GameEntityBase {
     private SpectatorSession spectatorSession;
     private PlayerState state;
     private long attachedWorldGeneration;
+    private boolean restoreSprintingOnRespawn;
+    private boolean sprintingBeforeDamage;
     private String name;
     private Location lastLocation;
     private GameLocation spawnPoint;
@@ -323,6 +325,17 @@ public final class GamePlayer implements GameEntityBase {
 
     public void setSprinting(boolean sprinting) {
         applyVisiblePlayer(player -> player.setSprinting(sprinting));
+    }
+
+    public void setRestoreSprintingOnRespawn(boolean restore) {
+        GameScope.requireActive(module);
+        restoreSprintingOnRespawn = restore;
+    }
+
+    void rememberSprintingBeforeDamage(Player player) {
+        if (!isSpectator()) {
+            sprintingBeforeDamage = player.isSprinting();
+        }
     }
 
     public int getFoodLevel() {
@@ -636,6 +649,10 @@ public final class GamePlayer implements GameEntityBase {
             return;
         }
         PlayerAttributeDefaults.repairInvalidCameraDistance(player);
+        // reconnect policies must establish protection for the new connection
+        playingState.invulnerable = false;
+        sprintingBeforeDamage = false;
+        player.setInvulnerable(false);
         com.donutsforlife11.donutgame.internal.game.EntityCollisions.set(world(), player, world().playerCollisionsEnabled());
         name = player.getName();
         state = PlayerState.ONLINE;
@@ -804,6 +821,15 @@ public final class GamePlayer implements GameEntityBase {
         player = attachedPlayer();
         if (player != null) {
             player.setNoDamageTicks(0);
+        }
+        if (restoreSprintingOnRespawn && sprintingBeforeDamage) {
+            sprintingBeforeDamage = false;
+            Bukkit.getScheduler().runTask(JavaPlugin.getPlugin(Donutgame.class), () -> {
+                Player current = attachedPlayer();
+                if (module.acceptsLiveOperations() && current != null && !current.isDead() && !isSpectator()) {
+                    current.setSprinting(true);
+                }
+            });
         }
     }
 

@@ -238,6 +238,8 @@ public final class PlayerManager {
         Bukkit.getPluginManager().callEvent(event);
         if (event.joinAsSpectator()) {
             gamePlayer.setSpectator(true, event.spectatorLocation() == null ? gamePlayer.spawnPoint() : event.spectatorLocation());
+        } else if (gamePlayer.isSpectator()) {
+            gamePlayer.setSpectator(false);
         }
     }
 

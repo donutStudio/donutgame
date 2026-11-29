@@ -7,6 +7,7 @@ import java.util.List;
 import com.donutsforlife11.donutgame.commands.DonutgameCommand;
 import com.donutsforlife11.donutgame.commands.MinigameCommand;
 import com.donutsforlife11.donutgame.commands.WorldTeleportCommand;
+import com.donutsforlife11.donutgame.commands.ProtectWorldCommand;
 import com.donutsforlife11.donutgame.internal.command.CommandRegistrar;
 import com.donutsforlife11.donutgame.internal.file.FileService;
 import com.donutsforlife11.donutgame.internal.game.GameItemComponentEvents;
@@ -19,6 +20,7 @@ import com.donutsforlife11.donutgame.internal.game.SpectatorService;
 import com.donutsforlife11.donutgame.internal.map.MapService;
 import com.donutsforlife11.donutgame.internal.map.WorldService;
 import com.donutsforlife11.donutgame.internal.player.PlayerWorldStateService;
+import com.donutsforlife11.donutgame.internal.player.WorldProtectionService;
 import com.donutsforlife11.donutgame.internal.ui.GlowService;
 import com.donutsforlife11.donutgame.api.entity.npc.GameNpcService;
 
@@ -54,8 +56,11 @@ public final class Donutgame extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SpectatorMenuEvents(moduleService), this);
         getServer().getPluginManager().registerEvents(new SpectatorGuardEvents(moduleService), this);
         getServer().getPluginManager().registerEvents(playerWorldStateService, this);
+        WorldProtectionService protection = new WorldProtectionService();
+        getServer().getPluginManager().registerEvents(protection, this);
 
-        new CommandRegistrar(this, List.of(new DonutgameCommand(this), new MinigameCommand(fileService, moduleService), new WorldTeleportCommand())).register();
+        new CommandRegistrar(this, List.of(new DonutgameCommand(this), new MinigameCommand(fileService, moduleService), new WorldTeleportCommand(),
+                new ProtectWorldCommand(protection))).register();
 
         getLogger().info("Donutgame enabled with " + fileService.gameModules().size() + " discovered module(s) and " + fileService.gameMaps().size()
                 + " discovered map(s).");

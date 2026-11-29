@@ -18,10 +18,12 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.potion.PotionEffect;
@@ -36,6 +38,7 @@ public class PlayerWorldStateService implements Listener {
     private final Donutgame plugin;
     private final Map<UUID, Map<UUID, PlayerWorldState>> statesByPlayer = new ConcurrentHashMap<>();
     private final Set<UUID> isolatedWorldIds = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, UUID> lastNormalWorldByPlayer = new ConcurrentHashMap<>();
 
     public PlayerWorldStateService(Donutgame plugin) {
         this.plugin = plugin;
@@ -54,14 +57,31 @@ public class PlayerWorldStateService implements Listener {
         restoreOrReset(player, player.getWorld());
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerJoin(PlayerJoinEvent event) {
         restoreOrReset(event.getPlayer(), event.getPlayer().getWorld());
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerQuit(PlayerQuitEvent event) {
-        save(event.getPlayer(), event.getPlayer().getWorld());
+        Player player = event.getPlayer();
+        save(player, player.getWorld());
+        if (isolatedWorldIds.contains(player.getWorld().getUID())) {
+            // GamePlayer has captured the session already; serialize only the last normal state
+            UUID normalWorld = lastNormalWorldByPlayer.get(player.getUniqueId());
+            PlayerWorldState normal = normalWorld == null ? null : statesByPlayer.getOrDefault(player.getUniqueId(), Map.of()).get(normalWorld);
+            if (normal != null) {
+                normal.apply(player, legacySpectatorMarkerKey());
+            } else {
+                applyEmptyGameState(player);
+                player.setGameMode(GameMode.SURVIVAL);
+            }
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onWorldUnload(WorldUnloadEvent event) {
+        forgetWorld(event.getWorld());
     }
 
     public void forgetWorld(World world) {
@@ -75,6 +95,7 @@ public class PlayerWorldStateService implements Listener {
             return;
         }
         isolatedWorldIds.remove(worldId);
+        lastNormalWorldByPlayer.values().removeIf(worldId::equals);
         for (Map<UUID, PlayerWorldState> states : statesByPlayer.values()) {
             states.remove(worldId);
         }
@@ -89,6 +110,7 @@ public class PlayerWorldStateService implements Listener {
 
     public void cleanupRuntimeState() {
         statesByPlayer.clear();
+        lastNormalWorldByPlayer.clear();
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (hasLegacySpectatorMarker(player)) {
                 clearLeakedSpectatorOverlay(player);
@@ -121,6 +143,7 @@ public class PlayerWorldStateService implements Listener {
             clearLeakedSpectatorOverlay(player);
         }
         statesByPlayer.computeIfAbsent(player.getUniqueId(), ignored -> new ConcurrentHashMap<>()).put(world.getUID(), PlayerWorldState.capture(player));
+        lastNormalWorldByPlayer.put(player.getUniqueId(), world.getUID());
     }
 
     private void restoreOrReset(Player player, World world) {

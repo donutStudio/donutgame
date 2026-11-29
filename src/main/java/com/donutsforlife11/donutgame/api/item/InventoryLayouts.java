@@ -13,6 +13,7 @@ import com.donutsforlife11.donutgame.api.game.GameModule;
 
 public final class InventoryLayouts {
     private static final GameItemComponent<Integer> INDEX = GameItemComponents.integer("layout_index");
+    private static final GameItemComponent<String> TEAM_MATERIAL = GameItemComponents.string("team_sync_material");
     private final GameModule game;
     private final String key;
     private final List<GameItem> identities = new ArrayList<>();
@@ -49,7 +50,8 @@ public final class InventoryLayouts {
             // duplicate starting stacks get separate indices, while each player's matching kit reuses those indices
             for (int i = 0; i < identities.size(); i++) {
                 GameItem identity = identities.get(i);
-                if (!used.contains(i) && identity.getAmount() == canonical.getAmount() && identity.isSimilar(canonical)) {
+                GameItem comparable = item.getData(TEAM_MATERIAL) == null ? canonical(identity) : teamIdentity(identity);
+                if (!used.contains(i) && comparable.getAmount() == canonical.getAmount() && comparable.isSimilar(canonical)) {
                     id = i;
                     break;
                 }
@@ -81,7 +83,24 @@ public final class InventoryLayouts {
             sources.put(id, item);
             initial.add(new InventoryLayoutPlan.Start(id, slot, item.getAmount(), item.getMaxStackSize()));
         });
-        List<Placement> result = InventoryLayoutPlan.restore(initial, layout);
+        List<Placement> compatible = new ArrayList<>();
+        for (Placement entry : layout) {
+            if (entry == null) {
+                continue;
+            }
+            int id = entry.id();
+            if (!sources.containsKey(id) && id >= 0 && id < identities.size()) {
+                for (Map.Entry<Integer, GameItem> source : sources.entrySet()) {
+                    if (source.getValue().getData(TEAM_MATERIAL) != null
+                            && teamIdentity(identities.get(id)).isSimilar(canonical(source.getValue()))) {
+                        id = source.getKey();
+                        break;
+                    }
+                }
+            }
+            compatible.add(new Placement(id, entry.slot(), entry.count()));
+        }
+        List<Placement> result = InventoryLayoutPlan.restore(initial, compatible.toArray(Placement[]::new));
         player.clearItems();
         for (Placement entry : result) {
             GameItem item = new GameItem(sources.get(entry.id()).copyBukkitItem());
@@ -122,21 +141,31 @@ public final class InventoryLayouts {
 
     private GameItem canonical(GameItem source) {
         GameItem item = new GameItem(source.copyBukkitItem());
-        if (GameItemComponents.hasTeamSync(item.copyBukkitItem())) {
-            // team colors are presentation; identical starting stacks share IDs across teams and players
-            String name = item.getType().name();
-            for (org.bukkit.DyeColor color : org.bukkit.DyeColor.values()) {
-                if (!name.startsWith(color.name() + "_")) {
-                    continue;
-                }
-                org.bukkit.Material white = org.bukkit.Material.matchMaterial("WHITE_" + name.substring(color.name().length() + 1));
-                if (white != null) {
-                    item.setType(white);
-                }
-                break;
-            }
-            item.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR);
+        item.removeData(INDEX);
+        if (GameItemComponents.hasTeamSync(item.copyBukkitItem()) || item.getData(TEAM_MATERIAL) != null) {
+            return teamIdentity(item);
         }
+        return item;
+    }
+
+    private GameItem teamIdentity(GameItem source) {
+        GameItem item = new GameItem(source.copyBukkitItem());
+        item.removeData(INDEX);
+        item.removeData(TEAM_MATERIAL);
+        item.removeData(GameItemComponents.TEAM_SYNC);
+        // team colors are presentation; identical starting stacks share IDs across teams and players
+        String name = item.getType().name();
+        for (org.bukkit.DyeColor color : org.bukkit.DyeColor.values()) {
+            if (!name.startsWith(color.name() + "_")) {
+                continue;
+            }
+            org.bukkit.Material white = org.bukkit.Material.matchMaterial("WHITE_" + name.substring(color.name().length() + 1));
+            if (white != null) {
+                item.setType(white);
+            }
+            break;
+        }
+        item.unsetData(io.papermc.paper.datacomponent.DataComponentTypes.DYED_COLOR);
         return item;
     }
 

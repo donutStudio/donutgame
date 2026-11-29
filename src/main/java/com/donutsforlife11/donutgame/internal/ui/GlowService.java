@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.bukkit.Bukkit;
@@ -44,7 +45,8 @@ public class GlowService {
 
     private final Donutgame plugin;
     private final Map<UUID, GlowState> glowStates = new HashMap<>();
-    private final Map<Integer, GlowState> teamGlowStatesByEntityId = new HashMap<>();
+    // packet listeners read these entries from network threads
+    private final Map<Integer, GlowState> teamGlowStatesByEntityId = new ConcurrentHashMap<>();
     private GlowingEntities glowingEntities;
     private PacketListenerCommon metadataListener;
     private boolean packetGlowAvailable;
@@ -129,6 +131,24 @@ public class GlowService {
         return applyTeamGlow(state, entity);
     }
 
+    public void clearTeamGlowing(UUID entityId) {
+        GlowState state = glowStates.get(entityId);
+        if (state == null) {
+            return;
+        }
+        state.teamViewerSupplier = null;
+        Entity entity = Bukkit.getEntity(entityId);
+        if (entity != null) {
+            applyTeamGlow(state, entity);
+        } else {
+            state.appliedTeamViewers.clear();
+            untrackTeamGlowEntity(state);
+        }
+        if (!state.global && state.viewerSupplier == null && state.appliedViewers.isEmpty()) {
+            glowStates.remove(entityId, state);
+        }
+    }
+
     public void setGlowColor(Entity entity, NamedTextColor color) {
         if (entity == null) {
             return;
@@ -197,6 +217,8 @@ public class GlowService {
             if (desiredViewerIds.contains(viewerId)) {
                 continue;
             }
+            // remove eligibility before sending or the metadata listener reapplies the glow
+            state.appliedTeamViewers.remove(viewerId);
             Player viewer = Bukkit.getPlayer(viewerId);
             if (viewer != null) {
                 try {
@@ -205,7 +227,6 @@ public class GlowService {
                     appliedAll = false;
                 }
             }
-            state.appliedTeamViewers.remove(viewerId);
         }
 
         for (Player viewer : desiredViewers) {
@@ -216,11 +237,19 @@ public class GlowService {
                 appliedAll = false;
             }
         }
+        if (state.teamViewerSupplier == null) {
+            untrackTeamGlowEntity(state);
+            if (!state.global && state.viewerSupplier == null && state.appliedViewers.isEmpty()) {
+                glowStates.remove(state.entityId, state);
+            }
+        }
         return appliedAll;
     }
 
     private void clearTeamGlow(Entity entity, GlowState state) {
         for (UUID viewerId : Set.copyOf(state.appliedTeamViewers)) {
+            // remove eligibility before sending or the metadata listener reapplies the glow
+            state.appliedTeamViewers.remove(viewerId);
             Player viewer = Bukkit.getPlayer(viewerId);
             if (viewer != null) {
                 try {
@@ -465,7 +494,7 @@ public class GlowService {
     private static final class GlowState {
         private final UUID entityId;
         private final Set<UUID> appliedViewers = new HashSet<>();
-        private final Set<UUID> appliedTeamViewers = new HashSet<>();
+        private final Set<UUID> appliedTeamViewers = ConcurrentHashMap.newKeySet();
         private Supplier<Collection<GamePlayer>> viewerSupplier;
         private Supplier<Collection<GamePlayer>> teamViewerSupplier;
         private NamedTextColor color;

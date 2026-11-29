@@ -44,6 +44,14 @@ final class ZombieSurvivalBlockBreaking {
         this.game = game;
     }
 
+    static double breachEfficiency(GameEntity mob) {
+        return switch (mob.getType()) {
+            case ZOMBIE, HUSK, DROWNED, ZOMBIE_VILLAGER, ZOMBIFIED_PIGLIN, ZOGLIN -> 1;
+            case SPIDER, CAVE_SPIDER -> .7;
+            default -> .4;
+        };
+    }
+
     boolean obstruct(GameEntity mob, GamePlayer target) {
         if (!game.config().getBoolean("block_breaking.enabled", true)) {
             return false;
@@ -117,7 +125,8 @@ final class ZombieSurvivalBlockBreaking {
 
     private boolean accessible(GameLocation eye, GameBlock block) {
         var center = offset(block.getLocation(), .5, .5, .5);
-        if (distanceSquared(eye, center) > 9) {
+        double reach = SurvivalBalance.clamp(game.config().getDouble("block_breaking.reach", 2.25), 1, 3);
+        if (distanceSquared(eye, center) > reach * reach) {
             return false;
         }
         var delta = new org.bukkit.util.Vector(center.x() - eye.x(), center.y() - eye.y(), center.z() - eye.z());
@@ -136,10 +145,10 @@ final class ZombieSurvivalBlockBreaking {
         if (!(target instanceof GamePlayer player) || !game.living(player)) {
             return false;
         }
-        if (mob.pathReaches(player.getLocation(), 2.5)) {
+        if (mob.pathReaches(player.getLocation(), 1.25)) {
             return false;
         }
-        return distanceSquared(offset(mob.getLocation(), 0, 1, 0), offset(block.getLocation(), .5, .5, .5)) <= 9;
+        return accessible(offset(mob.getLocation(), 0, 1, 0), block);
     }
 
     void tick() {
@@ -147,6 +156,7 @@ final class ZombieSurvivalBlockBreaking {
             return;
         }
         var viewers = game.playerManager().getOnlinePlayers();
+        boolean destructionDrops = game.config().getBoolean("mob_destruction_drops", true);
         var iterator = damaged.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
@@ -159,6 +169,9 @@ final class ZombieSurvivalBlockBreaking {
             int elapsed = Math.max(1, game.ticks - damage.lastTick);
             damage.lastTick = game.ticks;
             double toolSum = 0;
+            double weightedToolSum = 0;
+            com.donutsforlife11.donutgame.api.item.GameItem harvestTool = null;
+            double harvestSpeed = -1;
             var attackers = damage.attackers.entrySet().iterator();
             while (attackers.hasNext()) {
                 var attacker = attackers.next();
@@ -169,7 +182,16 @@ final class ZombieSurvivalBlockBreaking {
                     continue;
                 }
                 // vanilla picks, axes and shovels affect the corresponding blocks Cap to keep walls meaningful
-                toolSum += Math.min(4, Math.sqrt(Math.max(1, damage.block.toolDestroySpeed(mob.getItem(EquipmentSlot.HAND)))));
+                var tool = mob.getItem(EquipmentSlot.HAND);
+                double toolSpeed = Math.max(1, damage.block.toolDestroySpeed(tool));
+                double contribution = Math.min(4, Math.sqrt(toolSpeed));
+                toolSum += contribution;
+                weightedToolSum += contribution * breachEfficiency(mob);
+                // use one eligible active miner's tool for shared-block loot, never one roll per attacker
+                if (destructionDrops && toolSpeed > harvestSpeed && damage.block.canHarvest(tool)) {
+                    harvestTool = tool;
+                    harvestSpeed = toolSpeed;
+                }
                 mob.stopNavigation();
                 mob.swingMainHand();
             }
@@ -180,7 +202,7 @@ final class ZombieSurvivalBlockBreaking {
                             game.config().getDouble("block_breaking.min_duration", 2), game.config().getDouble("block_breaking.max_duration", 60));
                 }
                 double speed = SurvivalBalance.groupSpeed(toolSum, game.config().getDouble("block_breaking.group_breaking_exponent", .65))
-                        * SurvivalBalance.strength(game.difficulty);
+                        * (weightedToolSum / toolSum) * SurvivalBalance.strength(game.difficulty);
                 double effective = Math.max(game.config().getDouble("block_breaking.min_effective_duration", 1.5), seconds / speed);
                 damage.progress += elapsed / (Math.max(.5, effective) * 20);
                 damage.lastAttack = game.ticks;
@@ -188,7 +210,7 @@ final class ZombieSurvivalBlockBreaking {
                 damage.block.showDamage((float) Math.min(.99, damage.progress), damage.source, viewers);
                 if (damage.progress >= 1) {
                     reset(damage, viewers);
-                    damage.block.destroy(false);
+                    damage.block.destroy(destructionDrops, harvestTool);
                     iterator.remove();
                 }
             } else if (game.ticks - damage.lastAttack > game.seconds("block_breaking.reset_delay", 8)) {

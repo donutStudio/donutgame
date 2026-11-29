@@ -42,7 +42,7 @@ final class ZombieSurvivalProtection {
 
     boolean canModify(GameBlock block) {
         var at = block.getLocation();
-        return inside(at) && game.world().isChunkLoaded(at.blockX(), at.blockZ()) && !blacklist.contains(block.getType()) && block.hardness() >= 0
+        return (game.revives == null || !game.revives.contains(at)) && inside(at) && game.world().isChunkLoaded(at.blockX(), at.blockZ()) && !blacklist.contains(block.getType()) && block.hardness() >= 0
                 && protectedRegions.stream().noneMatch(r -> r.contains(at));
     }
 

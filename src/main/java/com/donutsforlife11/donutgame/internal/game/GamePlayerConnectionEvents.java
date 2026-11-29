@@ -103,6 +103,19 @@ public class GamePlayerConnectionEvents implements Listener {
         pendingSpectatorRespawns.put(event.getPlayer().getUniqueId(), spectatorRespawnLocation(game, event.getPlayer(), player));
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onPlayerDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player)) {
+            return;
+        }
+        GameModule game = moduleService.getGameOfPlayer(player);
+        GamePlayer gamePlayer = game == null ? null : PlayerManagerHandle.getPlayer(game.playerManager(), player);
+        if (gamePlayer != null) {
+            // vanilla clears sprinting during death before PlayerDeathEvent runs
+            GamePlayerHandle.rememberSprintingBeforeDamage(gamePlayer, player);
+        }
+    }
+
     @EventHandler
     public void onPlayerRespawn(PlayerRespawnEvent event) {
         GameLocation deathLocation = pendingSpectatorRespawns.get(event.getPlayer().getUniqueId());

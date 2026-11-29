@@ -208,6 +208,69 @@ public class SpectatorGuardEvents implements Listener {
         player.teleport(destination);
     }
 
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventTarget(org.bukkit.event.entity.EntityTargetEvent event) {
+        if (event.getTarget() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventPathfinding(com.destroystokyo.paper.event.entity.EntityPathfindEvent event) {
+        if (event.getTargetEntity() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventExperience(org.bukkit.event.player.PlayerExpChangeEvent event) {
+        if (isSpectator(event.getPlayer())) {
+            event.setAmount(0);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventProjectileCollision(org.bukkit.event.entity.ProjectileHitEvent event) {
+        if (event.getHitEntity() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventSculk(org.bukkit.event.block.BlockReceiveGameEvent event) {
+        if (event.getEntity() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventArmorStand(org.bukkit.event.player.PlayerArmorStandManipulateEvent event) {
+        if (isSpectator(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventFishing(org.bukkit.event.player.PlayerFishEvent event) {
+        if (isSpectator(event.getPlayer())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventProjectileContact(com.destroystokyo.paper.event.entity.ProjectileCollideEvent event) {
+        if (event.getCollidedWith() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void preventInsideBlock(io.papermc.paper.event.entity.EntityInsideBlockEvent event) {
+        if (event.getEntity() instanceof Player player && isSpectator(player)) {
+            event.setCancelled(true);
+        }
+    }
+
     private boolean isSpectator(Player player) {
         return spectator(player) != null;
     }

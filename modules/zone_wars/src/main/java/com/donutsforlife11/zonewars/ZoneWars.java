@@ -12,6 +12,7 @@ import org.bukkit.event.block.*;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import com.donutsforlife11.donutgame.api.entity.GameEntity;
+import com.donutsforlife11.donutgame.api.entity.GameEntityBase;
 import com.donutsforlife11.donutgame.api.event.*;
 import com.donutsforlife11.donutgame.api.map.*;
 import com.donutsforlife11.donutgame.api.object.GameEntities;
@@ -34,6 +35,14 @@ public final class ZoneWars extends GameModule {
 
     private final Map<GameLocation, CapturePoint> activePoints = new HashMap<>();
     private final Map<UUID, GameEntity> drops = new HashMap<>();
+    private final Map<UUID, GolemEgg> golemEggs = new LinkedHashMap<>();
+    private final Map<UUID, GolemTarget> golemTargets = new HashMap<>();
+
+    private record GolemEgg(GameTeam team, GameLocation location) {
+    }
+
+    private record GolemTarget(GameEntityBase golem, GameTeam team, UUID player) {
+    }
     private ZoneWarsPlayers players;
     private InventoryLayouts layouts;
     private GameBossbar bossbar;
@@ -57,7 +66,9 @@ public final class ZoneWars extends GameModule {
         world().setSpawnLocation(spawns().getFirst());
         world().setDifficulty(org.bukkit.Difficulty.EASY);
         world().gamerules().pvp(false);
-        world().gamerules().showDeathMessages(false);
+        world().gamerules().showDeathMessages(true);
+        world().gamerules().forgiveDeadPlayers(false);
+        timeManager().newTimer().onTick(5, timer -> refreshGolemTargets()).start();
         world().gamerules().blockDrops(false);
         world().gamerules().immediateRespawn(true);
         world().gamerules().spawnMobs(false);
@@ -80,7 +91,7 @@ public final class ZoneWars extends GameModule {
         sidebar.addEntry(SidebarEntry.time("Time", () -> remaining * 20));
         for (GameTeam team : listedTeams) {
             String label = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(team.displayName());
-            sidebar.addEntry(SidebarEntry.integer(label, () -> scores.getOrDefault(team, 0)));
+            sidebar.addEntry(SidebarEntry.integer(label, () -> scores.getOrDefault(team, 0)).setLabelColor(team.color()));
         }
         sidebar.addEntry(SidebarEntry.blank()).addEntry(SidebarEntry.integer("Kills", p -> kills.getOrDefault(p.uuid(), 0))).show();
         refreshBar();
@@ -336,16 +347,16 @@ public final class ZoneWars extends GameModule {
 
         var teams = new ArrayList<>(scores.keySet());
         Component title = Component.empty();
-        if (!teams.isEmpty()) {
+        if (teams.size() == 2) {
             title = title.append(
-                    Component.text(scores.get(teams.getFirst()), teams.getFirst().color()).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD));
+                    Component.text(scores.get(teams.getFirst()), teams.getFirst().color()).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD))
+                    .append(Component.text(" | ", NamedTextColor.GRAY));
         }
-        title = title.append(Component.text(" | ", NamedTextColor.GRAY))
-                .append(Component.text(overtime ? "OVERTIME" : String.format("%02d:%02d", remaining / 60, remaining % 60), NamedTextColor.WHITE)
-                        .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, overtime))
-                .append(Component.text(" | ", NamedTextColor.GRAY));
-        if (teams.size() > 1) {
-            title = title.append(Component.text(scores.get(teams.get(1)), teams.get(1).color()).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD));
+        title = title.append(Component.text(overtime ? "OVERTIME" : String.format("%02d:%02d", remaining / 60, remaining % 60), NamedTextColor.WHITE)
+                .decoration(net.kyori.adventure.text.format.TextDecoration.BOLD, overtime));
+        if (teams.size() == 2) {
+            title = title.append(Component.text(" | ", NamedTextColor.GRAY))
+                    .append(Component.text(scores.get(teams.get(1)), teams.get(1).color()).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD));
         }
         bossbar.setTitle(title).setColor(overtime ? BossBar.Color.RED : BossBar.Color.WHITE)
 
@@ -368,9 +379,67 @@ public final class ZoneWars extends GameModule {
 
     @GameEventHandler(ignoreCancelled = true)
     public void blockPlace(GameEvent<BlockPlaceEvent> event) {
-        if (!running || players.inSpawn(event.getBlockPlaced().getLocation())
-                || activePoints.keySet().stream().anyMatch(p -> distance(p, event.getBlockPlaced().getLocation()) < 4)) {
+        if (!running || players.inSpawn(event.getBlockPlaced().getLocation())) {
             event.setCancelled(true);
+        }
+    }
+
+    @GameEventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void golemEgg(GameEvent<PlayerInteractEvent> event) {
+        var item = event.getInteractionItem();
+        GamePlayer player = event.getPlayer();
+        if (!running || ending || player.isSpectator() || player.getTeam() == null
+                || !event.isRightClick() || event.getClickedBlock() == null
+                || item == null || item.getType() != Material.IRON_GOLEM_SPAWN_EGG) {
+            return;
+        }
+        GameLocation block = event.getClickedBlock().getLocation();
+        var face = event.getBlockFace();
+        GolemEgg egg = new GolemEgg(player.getTeam(), new GameLocation(block.x() + face.getModX() + 0.5,
+                block.y() + face.getModY(), block.z() + face.getModZ() + 0.5));
+        golemEggs.put(player.uuid(), egg);
+        UUID uuid = player.uuid();
+        timeManager().newTimer(1).onFinish(timer -> golemEggs.remove(uuid, egg)).start();
+    }
+
+    @GameEventHandler(priority = org.bukkit.event.EventPriority.MONITOR, ignoreCancelled = true)
+    public void golemSpawn(GameEvent<CreatureSpawnEvent> event) {
+        if (!(event.getEntity() instanceof GameEntity golem) || golem.getType() != org.bukkit.entity.EntityType.IRON_GOLEM || !event.isSpawnEggSpawn()) {
+            return;
+        }
+        var egg = golemEggs.entrySet().stream().filter(entry -> distance(entry.getValue().location(), golem.getLocation()) < 3)
+                .min(Comparator.comparingDouble(entry -> distance(entry.getValue().location(), golem.getLocation()))).orElse(null);
+        if (egg == null) {
+            return;
+        }
+        golemEggs.remove(egg.getKey());
+        GameTeam team = egg.getValue().team();
+        GamePlayer target = playerManager().getNonSpectators().stream().filter(player -> player.getTeam() != null && player.getTeam() != team && !player.isDead())
+                .min(Comparator.comparingDouble(player -> distance(player.getLocation(), golem.getLocation()))).orElse(null);
+        if (target != null) {
+            golemTargets.put(golem.uuid(), new GolemTarget(golem, team, target.uuid()));
+            golem.setTarget(target);
+        }
+    }
+
+    @GameEventHandler(priority = org.bukkit.event.EventPriority.HIGHEST)
+    public void golemRetarget(GameEvent<EntityTargetLivingEntityEvent> event) {
+        GolemTarget locked = golemTargets.get(event.getEntity().uuid());
+        if (locked != null && event.getTarget() != null && !event.getTarget().uuid().equals(locked.player())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private void refreshGolemTargets() {
+        golemTargets.values().removeIf(locked -> locked.golem().isDead());
+        if (ending) {
+            return;
+        }
+        for (GolemTarget locked : golemTargets.values()) {
+            GamePlayer target = playerManager().getPlayer(locked.player());
+            if (target != null && target.isOnline() && !target.isDead() && !target.isSpectator() && target.getTeam() != locked.team()) {
+                locked.golem().setTarget(target);
+            }
         }
     }
 
@@ -475,6 +544,8 @@ public final class ZoneWars extends GameModule {
 
     @GameEventHandler
     public void lateJoin(GameEvent<GamePlayerLateJoinEvent> event) {
+        event.getPlayer().setSpectatablePlayers(List::of);
+        event.getPlayer().setSpectatableTeams(() -> teamManager().getTeams());
         event.setSpectatorLocation(world().getSpawnLocation());
 
         if (ending || overtime || running && remaining <= config().getInt("no_respawn_time", 0)

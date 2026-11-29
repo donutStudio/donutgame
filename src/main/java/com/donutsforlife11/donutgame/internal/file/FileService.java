@@ -68,8 +68,9 @@ public class FileService {
                     throw new IllegalStateException("Duplicate module id '" + descriptor.id() + "' from " + module.getName() + ".");
                 }
                 gameModules.put(descriptor.id(), descriptor);
-            } catch (Exception e) {
-                plugin.getLogger().severe("Failed to load module descriptor from " + module.getName() + ": " + e.getMessage());
+            } catch (Exception | LinkageError e) {
+                String hint = e instanceof LinkageError ? " Rebuild this module against the installed Donutgame API." : "";
+                plugin.getLogger().severe("Failed to load module descriptor from " + module.getName() + ": " + e.getMessage() + hint);
             }
         }
     }

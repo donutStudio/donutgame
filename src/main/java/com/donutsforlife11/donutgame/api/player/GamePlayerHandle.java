@@ -29,6 +29,10 @@ public final class GamePlayerHandle {
         player.rememberVanillaDeath();
     }
 
+    public static void rememberSprintingBeforeDamage(GamePlayer player, Player bukkitPlayer) {
+        player.rememberSprintingBeforeDamage(bukkitPlayer);
+    }
+
     public static GameLocation postDeathRespawnLocation(GamePlayer player, GameLocation fallback) {
         return player.postDeathRespawnLocation(fallback);
     }

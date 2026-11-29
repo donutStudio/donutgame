@@ -57,7 +57,7 @@ public final class MicroRush extends GameModule {
         world().gamerules().pvp(false);
         world().gamerules().fallDamage(false);
         world().gamerules().immediateRespawn(true);
-        world().gamerules().showDeathMessages(false);
+        world().gamerules().showDeathMessages(true);
         world().gamerules().spawnMobs(false);
         world().gamerules().mobGriefing(false);
         world().gamerules().blockDrops(false);
@@ -244,6 +244,7 @@ public final class MicroRush extends GameModule {
                 if (token != generation || ending) {
                     return;
                 }
+                layouts.get(selected).saveAll();
                 clearCages();
                 for (var p : playerManager().getNonSpectators()) {
                     p.setGameMode(GameMode.SURVIVAL);
@@ -275,11 +276,6 @@ public final class MicroRush extends GameModule {
                         refreshTimerBar();
                     }).start();
                 }
-                timeManager().newTimer(60).onFinish(save -> {
-                    if (token == generation && playing && !ending) {
-                        layouts.get(selected).saveAll();
-                    }
-                }).start();
             }).start();
         }).exceptionally(failure -> {
             if (!ending && acceptsLiveOperations()) {
@@ -448,7 +444,8 @@ public final class MicroRush extends GameModule {
     }
 
     private void lobbyPlayer(GamePlayer player) {
-
+        player.setSpectatablePlayers(List::of);
+        player.setSpectatableTeams(() -> teamManager().getTeams());
         player.setSpawnPoint(lobby.getPoint("spawn"));
 
         player.setSpectator(team(player) < 0, lobby.getPoint("spawn"));
@@ -477,7 +474,8 @@ public final class MicroRush extends GameModule {
 
     @GameEventHandler
     public void lateJoin(GameEvent<GamePlayerLateJoinEvent> event) {
-
+        event.getPlayer().setSpectatablePlayers(List::of);
+        event.getPlayer().setSpectatableTeams(() -> teamManager().getTeams());
         event.setSpectatorLocation(lobby.getPoint("spawn"));
 
         if (!ending && config().getBoolean("team_new_players", true)) {

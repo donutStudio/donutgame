@@ -14,6 +14,7 @@ import net.kyori.adventure.text.format.ShadowColor;
 public class SidebarEntry {
     private Function<GamePlayer, String> label;
     private String fallbackLabel;
+    private net.kyori.adventure.text.format.TextColor labelColor = NamedTextColor.WHITE;
     private final boolean playerSpecific;
     private final Function<GamePlayer, RenderedEntry> renderer;
 
@@ -125,6 +126,11 @@ public class SidebarEntry {
         return this;
     }
 
+    public SidebarEntry setLabelColor(net.kyori.adventure.text.format.TextColor color) {
+        labelColor = color == null ? NamedTextColor.WHITE : color;
+        return this;
+    }
+
     public String label() {
         return fallbackLabel;
     }
@@ -140,7 +146,7 @@ public class SidebarEntry {
             score = rendered.line();
         }
         String renderedLabelText = label.apply(player);
-        Component renderedLabel = Component.text(renderedLabelText == null || renderedLabelText.isBlank() ? "" : renderedLabelText + ": ", NamedTextColor.WHITE)
+        Component renderedLabel = Component.text(renderedLabelText == null || renderedLabelText.isBlank() ? "" : renderedLabelText + ": ", labelColor)
                 .shadowColor(ShadowColor.shadowColor(0, 0, 0, 128));
         if (playerSpecific) {
             return new RenderedEntry(Component.empty().append(renderedLabel).append(safe(score)), Component.empty());

@@ -12,18 +12,33 @@ final class ZombieSurvivalMapSettings {
     final List<Enemy> enemies;
     final double phantomHeight;
     final double difficultyMultiplier;
+    final Map<Long, Integer> naturalGround = new HashMap<>();
+
+    double phantomHeightAt(com.donutsforlife11.donutgame.api.map.GameLocation at, double clearance) {
+        long key = ((long) at.blockX() << 32) | (at.blockZ() & 0xffffffffL);
+        int ground = naturalGround.getOrDefault(key, (int) phantomHeight);
+        // a small cached footprint also allows stepping off a hill edge or adding a short overhang
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                long neighbor = ((long) (at.blockX() + x) << 32) | ((at.blockZ() + z) & 0xffffffffL);
+                ground = Math.max(ground, naturalGround.getOrDefault(neighbor, ground));
+            }
+        }
+        return Math.min(phantomHeight, ground + clearance);
+    }
 
     ZombieSurvivalMapSettings(ZombieSurvival game) {
         Object metadata = game.mapManager().map().metadata("zombie_survival");
         if (metadata instanceof Map<?, ?> map) {
             load("", map);
         }
-        phantomHeight = number("phantom_height", game.world().getPoint("spawn").y() + game.config().getDouble("phantoms.height_above_spawn", 4));
+        phantomHeight = number("phantom_height", game.world().getPoint("spawn").y() + game.config().getDouble("phantoms.height_above_spawn", 20));
         difficultyMultiplier = SurvivalBalance.clamp(number("enemies.difficulty_multiplier", 1), .1, 4);
         List<Enemy> defaults = List.of(new Enemy(EntityType.ZOMBIE, 1, 12, 1), new Enemy(EntityType.SKELETON, 2, 3, 1.5),
                 new Enemy(EntityType.SPIDER, 2, 2, 1.4), new Enemy(EntityType.HUSK, 5, 2, 1.3), new Enemy(EntityType.CREEPER, 6, .35, 3),
                 new Enemy(EntityType.STRAY, 8, 1.1, 2), new Enemy(EntityType.WITCH, 10, .6, 4), new Enemy(EntityType.DROWNED, 12, 1.3, 1.8),
-                new Enemy(EntityType.CAVE_SPIDER, 16, .65, 2.8), new Enemy(EntityType.WITHER_SKELETON, 24, 1, 3.5), new Enemy(EntityType.BOGGED, 28, .8, 3),
+                new Enemy(EntityType.CAVE_SPIDER, 16, .65, 2.8), new Enemy(EntityType.PHANTOM, 20, .5, 3.5),
+                new Enemy(EntityType.WITHER_SKELETON, 24, 1, 3.5), new Enemy(EntityType.BOGGED, 28, .8, 3),
                 new Enemy(EntityType.VEX, 40, .22, 6), new Enemy(EntityType.ZOGLIN, 55, .18, 7));
         if (!values.contains("enemies.mobs")) {
             enemies = defaults;

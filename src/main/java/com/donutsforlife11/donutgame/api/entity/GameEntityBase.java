@@ -90,6 +90,14 @@ public interface GameEntityBase extends PaperEntityMethods {
         requireLivingEntity().setCanPickupItems(pickup);
     }
 
+    default void setLootTable(org.bukkit.NamespacedKey key) {
+        var table = org.bukkit.Bukkit.getLootTable(java.util.Objects.requireNonNull(key, "key"));
+        if (table == null) {
+            throw new IllegalArgumentException("Unknown loot table: " + key);
+        }
+        requireMob().setLootTable(table);
+    }
+
     default void setEquipmentDropChance(EquipmentSlot slot, float chance) {
         requireEquipment().setDropChance(slot, Math.max(0, Math.min(1, chance)));
     }
